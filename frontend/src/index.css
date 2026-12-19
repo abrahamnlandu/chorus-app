@@ -1,0 +1,206 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============================================================
+   Chorus App — Thème sombre : Bleu marine · Crème · Corail
+   ============================================================ */
+
+@layer base {
+  :root { color-scheme: dark; }
+
+  html, body, #root { @apply min-h-screen; }
+
+  body {
+    @apply bg-navy-950 text-cream-100 font-sans antialiased;
+    background-image:
+      radial-gradient(1200px 600px at 100% -10%, rgba(245,113,79,0.07), transparent 60%),
+      radial-gradient(900px 500px at -10% 110%, rgba(62,93,143,0.18), transparent 60%);
+    background-attachment: fixed;
+  }
+
+  h1, h2, h3 { @apply text-cream-50; }
+
+  ::selection { @apply bg-coral-500/40 text-cream-50; }
+
+  /* Barres de défilement discrètes */
+  * { scrollbar-width: thin; scrollbar-color: #2B4670 transparent; }
+  *::-webkit-scrollbar { width: 10px; height: 10px; }
+  *::-webkit-scrollbar-thumb { background: #1F3558; border-radius: 999px; border: 2px solid transparent; background-clip: padding-box; }
+  *::-webkit-scrollbar-thumb:hover { background-color: #2B4670; }
+
+  /* Icône du calendrier / horloge visible sur fond sombre */
+  input[type='date']::-webkit-calendar-picker-indicator,
+  input[type='time']::-webkit-calendar-picker-indicator,
+  input[type='month']::-webkit-calendar-picker-indicator {
+    filter: invert(0.85) sepia(0.3);
+    cursor: pointer;
+  }
+
+  input[type='checkbox'] { accent-color: #F5714F; }
+  input[type='range'] { accent-color: #F5714F; }
+
+  select option { @apply bg-navy-850 text-cream-100; }
+
+  input[type='file']::file-selector-button {
+    @apply mr-3 px-3 py-1.5 rounded-lg border-0 bg-coral-500/15 text-coral-300 font-semibold text-sm cursor-pointer;
+  }
+}
+
+@layer components {
+  /* ---------- Typographie ---------- */
+  .page-title    { @apply font-display text-3xl font-semibold tracking-tight text-cream-50; }
+  .page-subtitle { @apply text-cream-400 mt-1; }
+  .section-title { @apply font-display text-lg font-semibold text-cream-50; }
+  .eyebrow       { @apply text-[11px] font-semibold uppercase tracking-[0.14em] text-coral-400; }
+  .muted         { @apply text-cream-400; }
+  .faint         { @apply text-navy-400; }
+  .link          { @apply text-coral-400 hover:text-coral-300 transition-colors; }
+
+  .page-header { @apply flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4; }
+
+  /* ---------- Surfaces ---------- */
+  .card {
+    @apply bg-navy-850 rounded-xl border border-navy-700/60 p-6 shadow-card;
+  }
+  .card-hover { @apply transition-all duration-200 hover:border-navy-500 hover:bg-navy-800/80; }
+  .surface    { @apply bg-navy-800/70 rounded-xl border border-navy-700/50; }
+  .divider    { @apply border-t border-navy-700/60; }
+
+  /* ---------- Boutons ---------- */
+  .btn {
+    @apply px-4 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 inline-flex items-center gap-2
+           focus:outline-none focus-visible:ring-2 focus-visible:ring-coral-400 focus-visible:ring-offset-2 focus-visible:ring-offset-navy-900
+           disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .btn-primary {
+    @apply btn bg-coral-500 text-navy-950 hover:bg-coral-400 shadow-glow;
+  }
+  .btn-secondary {
+    @apply btn bg-navy-800 text-cream-200 border border-navy-600/70 hover:bg-navy-750 hover:border-navy-500 hover:text-cream-50;
+  }
+  .btn-ghost {
+    @apply btn text-cream-300 hover:bg-navy-800 hover:text-cream-50;
+  }
+  .btn-danger {
+    @apply btn bg-rose-500/10 text-rose-300 border border-rose-500/30 hover:bg-rose-500/20 hover:text-rose-300;
+  }
+  .btn-sm { @apply px-3 py-1.5 text-xs rounded-lg; }
+
+  .icon-btn {
+    @apply p-2 rounded-lg text-cream-400 hover:text-cream-50 hover:bg-navy-750 transition-colors;
+  }
+  .icon-btn-danger {
+    @apply p-2 rounded-lg text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 transition-colors;
+  }
+
+  /* ---------- Formulaires ---------- */
+  .input {
+    @apply w-full px-4 py-2.5 rounded-xl bg-navy-900/80 border border-navy-600/60 text-cream-100
+           placeholder:text-navy-400 transition-colors
+           focus:outline-none focus:border-coral-500/70 focus:ring-2 focus:ring-coral-500/25;
+  }
+  .label { @apply block text-xs font-semibold uppercase tracking-wider text-cream-400 mb-1.5; }
+  .hint  { @apply text-xs text-navy-400 mt-1; }
+
+  /* Sélecteur segmenté (filtres, devise…) */
+  .segmented      { @apply inline-flex p-1 rounded-xl bg-navy-900/80 border border-navy-700/60 gap-1 flex-wrap; }
+  .segment        { @apply px-3 py-1.5 rounded-lg text-sm font-medium text-cream-400 hover:text-cream-100 transition-colors; }
+  .segment-active { @apply bg-coral-500 text-navy-950 hover:text-navy-950 shadow-glow; }
+
+  /* ---------- Badges ---------- */
+  .badge { @apply inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border; }
+  .tag-coral { @apply badge bg-coral-500/15 text-coral-300 border-coral-500/30; }
+  .tag-cream { @apply badge bg-cream-200/10 text-cream-200 border-cream-200/20; }
+  .tag-gold  { @apply badge bg-gold-400/15 text-gold-300 border-gold-400/30; }
+  .tag-sky   { @apply badge bg-sky-400/15 text-sky-300 border-sky-400/30; }
+  .tag-sage  { @apply badge bg-sage-400/15 text-sage-300 border-sage-400/30; }
+  .tag-rose  { @apply badge bg-rose-400/15 text-rose-300 border-rose-400/30; }
+  .tag-muted { @apply badge bg-navy-700/50 text-cream-300 border-navy-600/60; }
+
+  /* ---------- Éléments récurrents ---------- */
+  .icon-tile {
+    @apply w-11 h-11 rounded-xl flex items-center justify-center shrink-0;
+  }
+  .tile-coral { @apply icon-tile bg-coral-500/15 text-coral-400 ring-1 ring-coral-500/25; }
+  .tile-cream { @apply icon-tile bg-cream-200/10 text-cream-200 ring-1 ring-cream-200/15; }
+  .tile-sky   { @apply icon-tile bg-sky-400/15 text-sky-300 ring-1 ring-sky-400/25; }
+  .tile-sage  { @apply icon-tile bg-sage-400/15 text-sage-300 ring-1 ring-sage-400/25; }
+  .tile-gold  { @apply icon-tile bg-gold-400/15 text-gold-300 ring-1 ring-gold-400/25; }
+  .tile-rose  { @apply icon-tile bg-rose-400/15 text-rose-300 ring-1 ring-rose-400/25; }
+
+  .avatar {
+    @apply rounded-full flex items-center justify-center font-display font-semibold shrink-0
+           bg-gradient-to-br from-navy-600 to-navy-750 text-cream-100 ring-1 ring-cream-200/15;
+  }
+
+  .date-tile {
+    @apply rounded-xl flex flex-col items-center justify-center shrink-0
+           bg-coral-500/10 text-coral-300 ring-1 ring-coral-500/25;
+  }
+
+  .progress      { @apply w-full bg-navy-900 rounded-full overflow-hidden ring-1 ring-navy-700/60; }
+  .progress-bar  { @apply h-full rounded-full bg-gradient-to-r from-coral-600 to-coral-400 transition-all duration-500; }
+
+  .back-link { @apply inline-flex items-center gap-2 text-sm font-medium text-cream-400 hover:text-coral-300 transition-colors; }
+
+  .empty-state      { @apply card text-center py-16 px-6; }
+  .empty-state-icon { @apply mx-auto mb-5 w-16 h-16 rounded-2xl flex items-center justify-center bg-navy-800 text-navy-400 ring-1 ring-navy-700; }
+
+  .row-item { @apply flex items-center gap-3 p-3 rounded-xl hover:bg-navy-800/70 transition-colors; }
+
+  /* ---------- Tableaux ---------- */
+  .table    { @apply w-full text-sm; }
+  .table th { @apply text-left py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-navy-400 border-b border-navy-700/70; }
+  .table td { @apply py-3.5 px-4 border-b border-navy-700/40 text-cream-200; }
+  .table tbody tr { @apply transition-colors hover:bg-navy-800/50; }
+  .table tbody tr:last-child td { @apply border-b-0; }
+
+  /* ---------- Modales ---------- */
+  .modal-backdrop { @apply fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy-950/80 backdrop-blur-sm; }
+  .modal          { @apply w-full max-h-[90vh] overflow-y-auto rounded-2xl bg-navy-850 border border-navy-700 shadow-2xl; }
+  .modal-header   { @apply sticky top-0 z-10 px-6 py-4 flex items-center justify-between bg-navy-850/95 backdrop-blur border-b border-navy-700/70; }
+  .modal-title    { @apply font-display text-xl font-semibold text-cream-50; }
+
+  /* ---------- Navigation & interactions ---------- */
+  .kbd { @apply inline-flex items-center px-1.5 py-0.5 rounded-md border border-navy-600 bg-navy-800 text-[10px] font-semibold text-cream-400 font-sans; }
+
+  .dropdown { @apply absolute top-full mt-2 z-50 rounded-xl bg-navy-850 border border-navy-700 shadow-2xl overflow-hidden; animation: chorus-pop 0.18s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+  .tabs       { @apply flex gap-1 border-b border-navy-700/70 overflow-x-auto; }
+  .tab        { @apply relative px-4 py-2.5 text-sm font-medium text-cream-400 hover:text-cream-100 whitespace-nowrap transition-colors; }
+  .tab-active { @apply text-cream-50 after:absolute after:left-3 after:right-3 after:-bottom-px after:h-0.5 after:rounded-full after:bg-coral-500; }
+
+  .stat-label { @apply text-[11px] font-semibold uppercase tracking-wider text-cream-400; }
+  .stat-value { @apply font-display text-3xl font-semibold text-cream-50 tabular-nums; }
+
+  .callout       { @apply flex gap-3 p-4 rounded-xl border text-sm; }
+  .callout-info  { @apply callout bg-sky-400/5 border-sky-400/20 text-cream-200; }
+  .callout-warn  { @apply callout bg-rose-400/5 border-rose-400/25 text-cream-200; }
+  .callout-coral { @apply callout bg-coral-500/5 border-coral-500/25 text-cream-200; }
+
+  /* Lecteur audio natif adapté au thème sombre */
+  .audio { @apply w-full h-10 rounded-lg; color-scheme: dark; }
+
+  /* Bulles du salon */
+  .bubble      { @apply max-w-full px-4 py-2.5 rounded-2xl text-sm leading-relaxed whitespace-pre-line break-words; }
+  .bubble-me   { @apply bubble bg-coral-500 text-navy-950 rounded-br-md; }
+  .bubble-them { @apply bubble bg-navy-800 text-cream-100 border border-navy-700/60 rounded-bl-md; }
+
+  .dropzone { @apply flex flex-col items-center justify-center gap-2 p-6 rounded-xl border-2 border-dashed border-navy-600 bg-navy-900/50 text-center cursor-pointer transition-colors hover:border-coral-500/60 hover:bg-coral-500/5; }
+}
+
+/* ---------- Animations (définies ici pour ne pas dépendre du cache de tailwind.config.js) ---------- */
+@keyframes chorus-page { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes chorus-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes chorus-pop  { from { opacity: 0; transform: translateY(-4px) scale(0.98); } to { opacity: 1; transform: none; } }
+
+@layer utilities {
+  .animate-page { animation: chorus-page 0.32s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .animate-fade { animation: chorus-fade 0.2s ease-out both; }
+  .animate-pop  { animation: chorus-pop 0.18s cubic-bezier(0.22, 1, 0.36, 1) both; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-page, .animate-fade, .animate-pop, .dropdown { animation: none; }
+}

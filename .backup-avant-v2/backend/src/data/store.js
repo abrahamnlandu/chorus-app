@@ -1,0 +1,96 @@
+export const store = {
+  members: [
+    {
+      id: 1,
+      fullName: 'Sarah Mutombo',
+      voicePart: 'Soprano',
+      phone: '+243 81 000 0001',
+      status: 'Actif',
+      role: 'Chef de pupitre',
+    },
+    {
+      id: 2,
+      fullName: 'Grace Kabasele',
+      voicePart: 'Alto',
+      phone: '+243 81 000 0002',
+      status: 'Actif',
+      role: 'Choriste',
+    },
+    {
+      id: 3,
+      fullName: 'David Mbuyi',
+      voicePart: 'Ténor',
+      phone: '+243 81 000 0003',
+      status: 'Actif',
+      role: 'Choriste',
+    },
+    {
+      id: 4,
+      fullName: 'Jean-Paul Tshibangu',
+      voicePart: 'Basse',
+      phone: '+243 81 000 0004',
+      status: 'Actif',
+      role: 'Chef de chœur',
+    },
+  ],
+  scores: [
+    {
+      id: 1,
+      title: 'Saint, Saint, Saint est le Seigneur',
+      composer: 'Traditionnel / Arrangement chorale',
+      category: 'Adoration',
+      keySignature: 'Sol majeur',
+      status: 'Maîtrisé',
+      fileUrl: '',
+      notes: 'Entrée douce des sopranos et altos sur le premier couplet.',
+    },
+    {
+      id: 2,
+      title: 'Chant de louange et d’action de grâces',
+      composer: 'Équipe musicale',
+      category: 'Louange',
+      keySignature: 'Do majeur',
+      status: 'En cours',
+      fileUrl: '',
+      notes: 'Travailler la transition rythmique avant le refrain.',
+    },
+  ],
+  sessions: [
+    {
+      id: 1,
+      title: 'Répétition du jeudi',
+      type: 'Répétition',
+      date: '2026-12-17',
+      notes: 'Mise en place des chants du culte dominical.',
+      records: {
+        1: { status: 'Présent', note: '' },
+        2: { status: 'Présent', note: '' },
+        3: { status: 'En retard', note: '15 min de retard' },
+        4: { status: 'Présent', note: '' },
+      },
+    },
+  ],
+  services: [
+    {
+      id: 1,
+      title: 'Culte dominical',
+      date: '2026-12-20',
+      items: [
+        {
+          id: 101,
+          moment: 'Louange d’ouverture',
+          scoreId: 2,
+          scoreTitle: 'Chant de louange et d’action de grâces',
+          lead: 'Toute la chorale',
+        },
+        {
+          id: 102,
+          moment: 'Temps d’adoration',
+          scoreId: 1,
+          scoreTitle: 'Saint, Saint, Saint est le Seigneur',
+          lead: 'Quatuor + Chorale',
+        },
+      ],
+    },
+  ],
+};

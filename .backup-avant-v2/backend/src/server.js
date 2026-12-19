@@ -1,0 +1,46 @@
+import express from 'express';
+import cors from 'cors';
+import morgan from 'morgan';
+import dotenv from 'dotenv';
+import { connectDB } from './config/db.js';
+import authRoutes from './routes/auth.js';
+import choristeRoutes from './routes/choristes.js';
+import presenceRoutes from './routes/presences.js';
+import chantRoutes from './routes/chants.js';
+import evenementRoutes from './routes/evenements.js';
+import notificationRoutes from './routes/notifications.js';
+import cotisationRoutes from './routes/cotisations.js';
+import programmeRoutes from './routes/programmes.js';
+import audioRoutes from './routes/audio.js';
+import path from 'path';
+
+dotenv.config();
+const app = express();
+
+app.use(cors({ origin: process.env.CLIENT_URL, credentials: true }));
+app.use(express.json({ limit: '5mb' }));
+app.use(morgan('dev'));
+app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
+
+app.get('/api/health', (_, res) => res.json({ status: 'ok', app: 'Chorus App' }));
+
+app.use('/api/auth', authRoutes);
+app.use('/api/choristes', choristeRoutes);
+app.use('/api/presences', presenceRoutes);
+app.use('/api/chants', chantRoutes);
+app.use('/api/evenements', evenementRoutes);
+app.use('/api/notifications', notificationRoutes);
+app.use('/api/cotisations', cotisationRoutes);
+app.use('/api/programmes', programmeRoutes);
+app.use('/api/audio', audioRoutes);
+
+// Gestionnaire d'erreurs
+app.use((err, req, res, next) => {
+  console.error(err);
+  res.status(500).json({ message: err.message });
+});
+
+const PORT = process.env.PORT || 5000;
+connectDB().then(() => {
+  app.listen(PORT, () => console.log(`🚀 Chorus App API sur http://localhost:${PORT}`));
+});
