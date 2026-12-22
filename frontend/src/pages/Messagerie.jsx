@@ -52,7 +52,7 @@ function NouveauMessage({ onChoisir, onClose }) {
               {c.programmes.length === 0
                 ? <p className="text-sm text-cream-400">Aucun dirigeant n'est encore programmé pour les prochaines séances.</p>
                 : c.programmes.map((p) => (
-                  <Ligne key={p.seance._id} u={p.dirigeant} seance={p.seance._id} detail={libelleSeance(p.seance)} />
+                  <Ligne key={`${p.seance._id}-${p.dirigeant._id}`} u={p.dirigeant} seance={p.seance._id} detail={libelleSeance(p.seance)} />
                 ))}
             </section>
             {c.membres && (

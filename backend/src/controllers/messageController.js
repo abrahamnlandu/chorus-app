@@ -30,7 +30,7 @@ export const remove = async (req, res) => {
   const m = await Message.findOne({ _id: req.params.id, canal: canalDe(req) });
   if (!m) return res.status(404).json({ message: 'Message introuvable' });
   const auteur = String(m.auteur) === req.user.id;
-  const moderateur = canalDe(req) === 'chorale' ? peut(req.user, 'chorale.moderer') : req.user.role === 'admin';
+  const moderateur = canalDe(req) === 'dirigeants' ? req.user.role === 'admin' : peut(req.user, 'chorale.moderer');
   if (!auteur && !moderateur) {
     return res.status(403).json({ message: 'Vous ne pouvez supprimer que vos propres messages' });
   }

@@ -8,7 +8,7 @@ import { PageHeader } from '../components/ui';
 import Modal from '../components/Modal';
 import Loader from '../components/Loader';
 import { initiale, nomComplet } from '../theme';
-import { ROLE_LABELS, ROLES_ASSIGNABLES, ROLE_DESCRIPTIONS, roleTag, peut } from '../utils/roles';
+import { ROLE_LABELS, ROLES_ASSIGNABLES, ROLE_DESCRIPTIONS, roleTag, peut, DELEGATION_LABELS, DELEGATIONS_MEMBRE, DELEGATIONS_DIRIGEANT, LIBELLE_CHORALE } from '../utils/roles';
 
 const PLURIELS = {
   admin: 'Administrateurs', responsable: 'Dirigeants responsables', dirigeant: 'Dirigeants',
@@ -17,8 +17,10 @@ const PLURIELS = {
 
 /** Principaux droits, affichés en clair pour l'administrateur */
 const DROITS = [
-  ['Gérer les comptes, rôles et cotisations', 'utilisateurs.gerer'],
+  ['Gérer les comptes et les rôles', 'utilisateurs.gerer'],
   ['Organiser le planning et affecter les dirigeants', 'planning.organiser'],
+  ['Publier les cantiques chantés ou joués', 'seances.publier'],
+  ["Ouvrir une collecte d'entraide", 'collectes.ouvrir'],
   ['Confier la liste de présence', 'equipe.gerer'],
   ['Diriger, confirmer ou décliner une séance', 'planning.repondre'],
   ['Donner et corriger les devoirs', 'devoirs.donner'],
@@ -75,7 +77,7 @@ export default function Utilisateurs() {
   return (
     <div className="space-y-8">
       <PageHeader eyebrow="Administration" title="Utilisateurs" subtitle="Comptes d'accès à Chorus et rôle de chacun. Reliez un compte à une fiche choriste pour qu'il puisse rendre ses devoirs.">
-        <button onClick={() => setForm({ nom: '', email: '', telephone: '', password: '', role: 'choriste', choristeId: '', delegations: [], aussiDirigeant: false })} className="btn-primary"><Plus size={16} /> Nouveau compte</button>
+        <button onClick={() => setForm({ nom: '', email: '', telephone: '', password: '', role: 'choriste', choristeId: '', delegations: [], chorales: ['Voix'], aussiDirigeant: false })} className="btn-primary"><Plus size={16} /> Nouveau compte</button>
       </PageHeader>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
@@ -109,13 +111,14 @@ export default function Utilisateurs() {
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className={roleTag[u.role]}>{ROLE_LABELS[u.role]}</span>
                       {u.role === 'admin' && u.aussiDirigeant && <span className="tag-muted" title="Figure parmi les dirigeants (planning, listes de présence)"><Mic2 size={11} /> Dirige</span>}
-                      {(u.delegations || []).includes('presences') && <span className="tag-muted" title="Peut faire la liste de présence"><ClipboardCheck size={11} /> Présences</span>}
+                      {(u.delegations || []).map((d) => <span key={d} className="tag-muted"><ClipboardCheck size={11} /> {DELEGATION_LABELS[d] || d}</span>)}
+                      {u.role === 'partitions' && (u.chorales || []).map((c) => <span key={c} className="tag-muted">{LIBELLE_CHORALE[c]}</span>)}
                     </div>
                   </td>
                   <td>{u.choristeId ? <span className="text-cream-200 flex items-center gap-1.5"><Link2 size={13} className="text-sage-300" /> {nomComplet(u.choristeId)}</span> : <span className="text-navy-400">Non reliée</span>}</td>
                   <td>{u.actif === false ? <span className="tag-muted">Désactivé</span> : <span className="tag-sage">Actif</span>}</td>
                   <td className="text-right whitespace-nowrap">
-                    <button onClick={() => setForm({ _id: u._id, nom: u.nom, email: u.email, telephone: u.telephone || '', password: '', role: u.role === 'chef' ? 'dirigeant' : u.role, choristeId: u.choristeId?._id || '', actif: u.actif !== false, delegations: u.delegations || [], aussiDirigeant: !!u.aussiDirigeant })} className="icon-btn" title="Modifier"><Pencil size={16} /></button>
+                    <button onClick={() => setForm({ _id: u._id, nom: u.nom, email: u.email, telephone: u.telephone || '', password: '', role: u.role === 'chef' ? 'dirigeant' : u.role, choristeId: u.choristeId?._id || '', actif: u.actif !== false, delegations: u.delegations || [], chorales: u.chorales?.length ? u.chorales : ['Voix'], aussiDirigeant: !!u.aussiDirigeant })} className="icon-btn" title="Modifier"><Pencil size={16} /></button>
                     {u._id !== moi && <button onClick={() => supprimer(u)} className="icon-btn-danger" title="Supprimer"><Trash2 size={16} /></button>}
                   </td>
                 </tr>
@@ -181,16 +184,35 @@ export default function Utilisateurs() {
                 </p>
               )}
             </div>
-            {['choriste', 'partitions'].includes(form.role) && (
-              <label className="flex items-start gap-3 surface p-3 cursor-pointer">
-                <input type="checkbox" className="mt-1" checked={(form.delegations || []).includes('presences')}
-                  onChange={(e) => setForm({ ...form, delegations: e.target.checked ? ['presences'] : [] })} />
+            {form.role === 'partitions' && (
+              <div>
+                <label className="label">Partitions de quelle chorale ?</label>
+                <div className="flex flex-wrap gap-2">
+                  {['Voix', 'Instrumentale'].map((c) => {
+                    const on = (form.chorales || []).includes(c);
+                    return (
+                      <button type="button" key={c} className={on ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'}
+                        onClick={() => { const l = on ? form.chorales.filter((x) => x !== c) : [...(form.chorales || []), c]; setForm({ ...form, chorales: l.length ? l : [c] }); }}>
+                        {LIBELLE_CHORALE[c]}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="hint">Il classe les partitions et reçoit les demandes de cette chorale ; il peut publier ses cantiques chantés ou joués.</p>
+              </div>
+            )}
+            {(['choriste', 'partitions'].includes(form.role) ? DELEGATIONS_MEMBRE : ['dirigeant', 'chef'].includes(form.role) ? DELEGATIONS_DIRIGEANT : []).map((d) => (
+              <label key={d} className="flex items-start gap-3 surface p-3 cursor-pointer">
+                <input type="checkbox" className="mt-1" checked={(form.delegations || []).includes(d)}
+                  onChange={(e) => setForm({ ...form, delegations: e.target.checked ? [...new Set([...(form.delegations || []), d])] : (form.delegations || []).filter((x) => x !== d) })} />
                 <span>
-                  <span className="text-sm font-semibold text-cream-50">Peut faire la liste de présence</span>
-                  <span className="block text-xs text-cream-400">Le dirigeant responsable peut aussi confier ou retirer cette tâche depuis « Équipe des dirigeants ».</span>
+                  <span className="text-sm font-semibold text-cream-50">{DELEGATION_LABELS[d]}</span>
+                  <span className="block text-xs text-cream-400">{d === 'planning-instru'
+                    ? 'Organise le planning de la chorale instrumentale (samedi 14h00 – 15h30, dimanche après le culte) et peut désigner un instrumentiste pour le pointage.'
+                    : 'Peut faire la liste de présence. Le dirigeant responsable peut aussi confier ou retirer cette tâche depuis « Équipe des dirigeants ».'}</span>
                 </span>
               </label>
-            )}
+            ))}
             {form.role === 'admin' && (
               <label className="flex items-start gap-3 surface p-3 cursor-pointer">
                 <input type="checkbox" className="mt-1" checked={!!form.aussiDirigeant}

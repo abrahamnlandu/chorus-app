@@ -4,7 +4,8 @@ import { Plus, ClipboardCheck, Trash2, ShieldCheck, Pencil, Printer } from 'luci
 import FeuilleVierge from '../components/FeuilleVierge';
 import { presenceService } from '../services/presenceService';
 import toast from 'react-hot-toast';
-import { typeTag } from '../theme';
+import { typeTag, sectionTag } from '../theme';
+import { dirigeantDe } from '../utils/impression';
 import { useAuth } from '../context/AuthContext';
 import { peut } from '../utils/roles';
 
@@ -76,11 +77,12 @@ export default function Presences() {
                       </Link>
                       {p.titre && <p className="text-xs text-cream-400 mt-0.5">{p.titre}</p>}
                     </td>
-                    <td><span className={typeTag[p.type] || 'tag-muted'}>{p.type}</span></td>
+                    <td>
+                      <span className={typeTag[p.type] || 'tag-muted'}>{p.type}</span>
+                      {p.section !== 'Toute la chorale' && <span className={`${sectionTag[p.section] || 'tag-muted'} ml-1`}>{p.section === 'Instrumentale' ? 'Instru.' : 'Voix'}</span>}
+                    </td>
                     <td className="text-sm whitespace-nowrap">
-                      {p.dirigeant?.nom || (p.dirigeantExterne
-                        ? <>{p.dirigeantExterne} <span className="text-xs text-cream-400">(invité)</span></>
-                        : <span className="text-cream-400">—</span>)}
+                      {dirigeantDe(p) || <span className="text-cream-400">—</span>}
                     </td>
                     <td className="font-semibold text-sage-300 tabular-nums whitespace-nowrap">
                       {p.choristesPresents.length}

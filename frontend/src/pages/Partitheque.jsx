@@ -5,7 +5,8 @@ import toast from 'react-hot-toast';
 import { chantService } from '../services/chantService';
 import { recueilService } from '../services/recueilService';
 import { useAuth } from '../context/AuthContext';
-import { peut } from '../utils/roles';
+import { peut, LIBELLE_CHORALE } from '../utils/roles';
+import { sectionsPartitions } from '../utils/permissions';
 import { PageHeader, EmptyState } from '../components/ui';
 import Modal from '../components/Modal';
 import Loader from '../components/Loader';
@@ -28,12 +29,16 @@ export default function Partitheque() {
   const [form, setForm] = useState(null);       // { chantId, chantTitre, partition? }
   const [choixChant, setChoixChant] = useState(false);
   const [recueilEdite, setRecueilEdite] = useState(null);
+  // Classement de la chorale voix ou de la chorale instrumentale, selon ce qui est confié
+  const gerees = sectionsPartitions(user);
+  const [chorale, setChorale] = useState(gerees[0] || 'Voix');
+  const recueilsChorale = recueils.filter((r) => (r.chorale || 'Voix') === chorale);
 
   const charger = () => {
-    chantService.classement().then(({ data }) => setDonnees(data)).catch(() => setDonnees({ partitions: [], sansPartition: [] }));
+    chantService.classement({ chorale }).then(({ data }) => setDonnees(data)).catch(() => setDonnees({ partitions: [], sansPartition: [] }));
     recueilService.getAll().then(({ data }) => setRecueils(data)).catch(() => {});
   };
-  useEffect(() => { charger(); }, []);
+  useEffect(() => { setDonnees(null); charger(); }, [chorale]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const correspond = (texte) => !q || texte.toLowerCase().includes(q.toLowerCase());
 
@@ -81,12 +86,20 @@ export default function Partitheque() {
       <PageHeader
         eyebrow="Musique"
         title="Classement des partitions"
-        subtitle="Où trouver chaque partition : format Haïti, recueils, recueils imprimés, recueils agrafés et partitions libres."
+        subtitle="Où trouver chaque partition : recueils Hymne, recueils agrafés, fardes étuis et partitions libres."
       >
         <button onClick={() => setChoixChant(true)} className="btn-primary"><Plus size={16} /> Classer une partition</button>
       </PageHeader>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-px rounded-xl overflow-hidden border border-navy-700/60 bg-navy-700/60">
+      {gerees.length > 1 && (
+        <div className="segmented">
+          {gerees.map((c) => (
+            <button key={c} onClick={() => setChorale(c)} className={`segment ${chorale === c ? 'segment-active' : ''}`}>{LIBELLE_CHORALE[c]}</button>
+          ))}
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-px rounded-xl overflow-hidden border border-navy-700/60 bg-navy-700/60">
         {[...FORMATS.map((f) => [f, nb(f)]), [SANS, donnees.sansPartition.length]].map(([l, n]) => (
           <button key={l} onClick={() => setOnglet(l)} className={`text-left px-4 py-4 transition-colors ${onglet === l ? 'bg-navy-800' : 'bg-navy-850 hover:bg-navy-800'}`}>
             <p className={`font-display text-2xl font-semibold tabular-nums ${l === SANS && n ? 'text-gold-300' : 'text-cream-50'}`}>{n}</p>
@@ -166,15 +179,15 @@ export default function Partitheque() {
           <div className="card">
             <div className="flex items-center justify-between mb-1">
               <h2 className="section-title">Recueils et classeurs</h2>
-              {gestionRecueils && <button onClick={() => setRecueilEdite({ nom: '', format: 'Recueil', description: '', emplacement: '' })} className="icon-btn" title="Nouveau recueil"><Plus size={18} /></button>}
+              {gestionRecueils && <button onClick={() => setRecueilEdite({ nom: '', format: 'Recueil Hymne', description: '', emplacement: '', chorale })} className="icon-btn" title="Nouveau recueil"><Plus size={18} /></button>}
             </div>
-            <p className="text-xs text-cream-400 mb-4">Les trois groupes de recueils et le format Haïti</p>
-            {recueils.length === 0 ? (
+            <p className="text-xs text-cream-400 mb-4">Recueils Hymne, recueils agrafés et fardes étuis</p>
+            {recueilsChorale.length === 0 ? (
               <p className="text-sm text-cream-400">Aucun recueil enregistré.{gestionRecueils && ' Ajoutez-les pour y ranger les partitions.'}</p>
             ) : (
               <div className="space-y-4">
                 {FORMATS.filter((f) => f !== LIBRE).map((fmt) => {
-                  const liste = recueils.filter((r) => r.format === fmt);
+                  const liste = recueilsChorale.filter((r) => r.format === fmt);
                   if (!liste.length) return null;
                   return (
                     <div key={fmt}>
@@ -216,7 +229,7 @@ export default function Partitheque() {
         <ChoixChant onClose={() => setChoixChant(false)} onChoix={(c) => { setChoixChant(false); setForm({ chantId: c._id, chantTitre: c.titre }); }} />
       )}
       {form && (
-        <PartitionForm chantId={form.chantId} chantTitre={form.chantTitre} partition={form.partition} recueils={recueils}
+        <PartitionForm chantId={form.chantId} chantTitre={form.chantTitre} partition={form.partition} recueils={recueils} chorale={chorale}
           onClose={() => setForm(null)} onFait={() => { setForm(null); charger(); }} />
       )}
       {recueilEdite && <RecueilForm initial={recueilEdite} onClose={() => setRecueilEdite(null)} onFait={() => { setRecueilEdite(null); charger(); }} />}
@@ -272,6 +285,13 @@ function RecueilForm({ initial, onClose, onFait }) {
         <div>
           <label className="label">Nom *</label>
           <input className="input" required value={f.nom} onChange={(e) => setF({ ...f, nom: e.target.value })} placeholder="Ex. Recueil agrafé n° 2" />
+        </div>
+        <div>
+          <label className="label">Chorale</label>
+          <select className="input" value={f.chorale || 'Voix'} onChange={(e) => setF({ ...f, chorale: e.target.value })}>
+            <option value="Voix">Chorale voix</option>
+            <option value="Instrumentale">Chorale instrumentale</option>
+          </select>
         </div>
         <div>
           <label className="label">Format *</label>

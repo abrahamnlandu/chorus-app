@@ -104,7 +104,7 @@ export default function ChantDetail() {
             </ul>
           ) : (
             <p className="text-sm text-cream-400">
-              Aucune partition classée pour ce cantique{classement ? '. Indiquez son format (Haïti, recueil, partition libre) et où elle est rangée.' : '.'}
+              Aucune partition classée pour ce cantique{classement ? '. Indiquez son format (recueil Hymne, recueil agrafé, farde étui, partition libre) et où elle est rangée.' : '.'}
             </p>
           )}
         </div>
@@ -141,7 +141,7 @@ export default function ChantDetail() {
       <div className="card">
         <div className="flex items-center gap-3 mb-4">
           <div className="tile-gold w-9 h-9"><ListMusic size={16} /></div>
-          <h2 className="section-title">Chanté par la chorale</h2>
+          <h2 className="section-title">Chanté ou joué par la chorale</h2>
           {c.historique?.total > 0 && <span className="ml-auto text-sm text-cream-300">{c.historique.total} fois</span>}
         </div>
         {c.historique?.seances?.length ? (
@@ -150,13 +150,12 @@ export default function ChantDetail() {
               <li key={s._id} className="py-2 flex flex-wrap items-center gap-2 text-sm">
                 <span className={typeTag[s.type] || 'tag-muted'}>{s.type}</span>
                 <span className="text-cream-100 capitalize">{formatDate(s.date, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })}</span>
-                {(s.compteRendu?.dirigeant?.nom || s.compteRendu?.dirigeantExterne) && (
-                  <span className="text-cream-400">· dirigé par {s.compteRendu.dirigeant?.nom || s.compteRendu.dirigeantExterne}</span>
-                )}
+                {s.section === 'Instrumentale' && <span className="tag-sky">Joué · instrumentale</span>}
+                {s.dirigePar && <span className="text-cream-400">· dirigé par {s.dirigePar}</span>}
               </li>
             ))}
           </ul>
-        ) : <p className="text-sm text-cream-400">Pas encore noté dans les <Link to="/cantiques-chantes" className="text-coral-300 hover:underline">cantiques chantés</Link>.</p>}
+        ) : <p className="text-sm text-cream-400">Pas encore noté dans les <Link to="/cantiques-chantes" className="text-coral-300 hover:underline">cantiques chantés ou joués</Link>.</p>}
       </div>
 
       {c.paroles && (

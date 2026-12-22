@@ -1,21 +1,17 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Users, ClipboardCheck, Music, TrendingUp, Plus, ArrowRight, Wallet, CalendarRange,
+  Users, ClipboardCheck, Music, TrendingUp, Plus, ArrowRight, CalendarRange,
   GraduationCap, Headphones, FileMusic, CheckCircle2, Clock, Library, UserCog
 } from 'lucide-react';
 import { presenceService } from '../services/presenceService';
 import { choristeService } from '../services/choristeService';
 import { chantService } from '../services/chantService';
-import { cotisationService } from '../services/cotisationService';
 import { useAuth } from '../context/AuthContext';
 import { useActivite } from '../context/ActiviteContext';
 import { aTraiter } from '../components/Layout';
 import { peut, isPartitions, chargePresences, roleLabel } from '../utils/roles';
-import { PUPITRES, pupitreTag, pupitreBar, typeTag, statutTag, initiale, formatDate, isoJour, sectionsDe } from '../theme';
-import { formatMontant } from '../utils/currency';
-
-const moisCourant = new Date().toISOString().slice(0, 7);
+import { PUPITRES, pupitreTag, pupitreBar, typeTag, statutTag, initiale, formatDate, isoJour, sectionsDe, nomComplet } from '../theme';
 
 const salutation = () => {
   const h = new Date().getHours();
@@ -26,12 +22,10 @@ export default function Dashboard() {
   const { user } = useAuth();
   const { activite } = useActivite();
   const direction = peut(user, 'statistiques.voir');
-  const tresorerie = peut(user, 'cotisations.voir');
   const pointage = peut(user, 'presences.pointer');
   const [stats, setStats] = useState({ totalChoristes: 0, totalPresences: 0, tauxPresence: 0, parPupitre: [] });
   const [nbChants, setNbChants] = useState(0);
   const [choristes, setChoristes] = useState([]);
-  const [cotis, setCotis] = useState(null);
 
   useEffect(() => {
     chantService.getAll().then(({ data }) => setNbChants(data.length)).catch(() => {});
@@ -39,8 +33,7 @@ export default function Dashboard() {
       presenceService.stats().then(({ data }) => setStats(data)).catch(() => {});
       choristeService.getAll({ actif: true }).then(({ data }) => setChoristes(data)).catch(() => {});
     }
-    if (tresorerie) cotisationService.stats({ mois: moisCourant }).then(({ data }) => setCotis(data)).catch(() => {});
-  }, [direction, tresorerie]);
+  }, [direction]);
 
   const taches = aTraiter(activite, user);
   const seances = activite?.prochainesSeances || [];
@@ -141,9 +134,13 @@ export default function Dashboard() {
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-semibold text-cream-50 truncate">{s.titre || s.type}{aujourdhui && <span className="text-coral-300 font-normal"> · aujourd'hui</span>}</p>
                       <p className="text-xs text-cream-400 truncate flex items-center gap-1">
-                        <Clock size={11} /> {s.heure || 'Horaire à préciser'} · {s.dirigeant ? (s.dirigeant._id === moi ? 'vous dirigez' : s.dirigeant.nom) : <span className="text-gold-300">sans dirigeant</span>}
+                        <Clock size={11} /> {s.heure || 'Horaire à préciser'} · {s.dirigeant
+                          ? [s.dirigeant, ...(s.codirigeants || []).map((c) => c.user)].filter(Boolean).map((d) => (d._id === moi ? 'vous' : d.nom)).join(', ')
+                          : <span className="text-gold-300">sans dirigeant</span>}
+                        {s.section === 'Instrumentale' && <span className="text-sky-300"> · instrumentale</span>}
                       </p>
                       {s.pointeur?._id === moi && <p className="text-xs text-coral-300">Vous faites la liste de présence</p>}
+                      {s.publieur?._id === moi && <p className="text-xs text-coral-300">Vous publiez les {s.section === 'Instrumentale' ? 'cantiques joués' : 'cantiques chantés'}</p>}
                     </div>
                     {s.statut === 'Remplaçant à désigner' ? <span className={statutTag[s.statut]}>Remplaçant</span> : <span className={typeTag[s.type]}>{s.type}</span>}
                   </li>
@@ -194,36 +191,6 @@ export default function Dashboard() {
               </div>
             </div>
 
-            {cotis?.parDevise && (
-              <div className="card lg:col-span-2">
-                <div className="flex items-center justify-between mb-5">
-                  <div className="flex items-center gap-3">
-                    <div className="tile-gold"><Wallet size={20} /></div>
-                    <div>
-                      <h2 className="section-title">Cotisations</h2>
-                      <p className="text-sm text-cream-400 capitalize">{new Date().toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}</p>
-                    </div>
-                  </div>
-                  <Link to="/cotisations" className="link text-sm inline-flex items-center gap-1">Gérer <ArrowRight size={14} /></Link>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {['CDF', 'USD'].map((d) => {
-                    const s = cotis.parDevise[d];
-                    return (
-                      <div key={d} className="surface p-4">
-                        <div className="flex items-center justify-between mb-3">
-                          <span className={d === 'CDF' ? 'tag-coral' : 'tag-sage'}>{d === 'CDF' ? 'Franc congolais' : 'Dollar US'}</span>
-                          <span className="text-sm text-cream-300 tabular-nums">{s.taux}%</span>
-                        </div>
-                        <p className="font-display text-2xl font-semibold text-cream-50 tabular-nums">{formatMontant(s.recu, d)}</p>
-                        <p className="text-xs text-cream-400 mt-1">reçus sur {formatMontant(s.attendu, d)} attendus</p>
-                        <div className="progress h-1.5 mt-3"><div className="progress-bar" style={{ width: `${s.taux}%` }} /></div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
           </div>
 
           <div className="card">
@@ -236,7 +203,7 @@ export default function Dashboard() {
                 <Link key={c._id} to={`/choristes/${c._id}`} className="row-item">
                   <div className="avatar w-10 h-10">{initiale(c.nom)}</div>
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-cream-50 truncate">{c.genre} {c.nom}</p>
+                    <p className="text-sm font-semibold text-cream-50 truncate">{nomComplet(c)}</p>
                     {c.pupitre ? <span className={`${pupitreTag[c.pupitre]} mt-1`}>{c.pupitre}</span> : <span className="tag-sky mt-1">{c.instrument || 'Instrumentale'}</span>}
                   </div>
                 </Link>

@@ -105,7 +105,7 @@
 
   /* Sélecteur segmenté (filtres, devise…) */
   .segmented      { @apply inline-flex p-1 rounded-xl bg-navy-900/80 border border-navy-700/60 gap-1 flex-wrap; }
-  .segment        { @apply px-3 py-1.5 rounded-lg text-sm font-medium text-cream-400 hover:text-cream-100 transition-colors; }
+  .segment        { @apply inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-lg text-sm font-medium text-cream-400 hover:text-cream-100 transition-colors; }
   .segment-active { @apply bg-coral-500 text-navy-950 hover:text-navy-950 shadow-glow; }
 
   /* ---------- Badges ---------- */

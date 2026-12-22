@@ -8,6 +8,7 @@ const demandeSchema = new mongoose.Schema({
   seance: { type: mongoose.Schema.Types.ObjectId, ref: 'Seance' },
   chants: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Chant' }],
   format: { type: String, enum: [...FORMATS, 'Indifférent'], default: 'Indifférent' }, // format souhaité
+  chorale: { type: String, enum: ['Voix', 'Instrumentale'], default: 'Voix' },        // partitions de quelle chorale
   exemplaires: Number,  // nombre de copies souhaitées
   chantsPrets: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Chant' }], // cochés par le gestionnaire
   message: String,

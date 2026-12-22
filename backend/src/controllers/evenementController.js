@@ -1,7 +1,11 @@
 import Evenement from '../models/Evenement.js';
+import { SECTIONS, concerneSection } from '../config/permissions.js';
+
+// Chacun voit les événements de sa (ses) chorale(s) et ceux de toute la chorale
+const visibles = (user) => ({ section: { $in: [...(user.choralesConcernees || SECTIONS), 'Toute la chorale', null] } });
 
 export const getAll = async (req, res) => {
-  const events = await Evenement.find()
+  const events = await Evenement.find(visibles(req.user))
     .populate('chantsPrevus', 'titre tonalite')
     .populate('responsable', 'nom prenom')
     .sort({ date: -1 });
@@ -12,7 +16,7 @@ export const getOne = async (req, res) => {
   const e = await Evenement.findById(req.params.id)
     .populate('chantsPrevus')
     .populate('responsable');
-  if (!e) return res.status(404).json({ message: 'Événement introuvable' });
+  if (!e || !concerneSection(req.user.choralesConcernees || SECTIONS, e.section)) return res.status(404).json({ message: 'Événement introuvable' });
   res.json(e);
 };
 

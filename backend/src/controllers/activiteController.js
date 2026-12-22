@@ -5,7 +5,8 @@ import Choriste from '../models/Choriste.js';
 import DemandePartition from '../models/DemandePartition.js';
 import Message from '../models/Message.js';
 import MessagePrive from '../models/MessagePrive.js';
-import { peut } from '../config/permissions.js';
+import { peut, SECTIONS, organisePlanning } from '../config/permissions.js';
+import { publieSeance } from './planningController.js';
 import { concerne } from './devoirController.js';
 
 const aujourdhui = () => {
@@ -21,22 +22,32 @@ export const resume = async (req, res) => {
   const dans14 = plusJours(now, 14);
   const out = {};
 
-  out.prochainesSeances = await Seance.find({ date: { $gte: now }, statut: { $ne: 'Annulée' } })
-    .populate('dirigeant', 'nom').populate('pointeur', 'nom').sort({ date: 1, type: -1 }).limit(4);
+  // Séances de la (des) chorale(s) du membre
+  const mesChorales = { section: { $in: [...(u.choralesConcernees || SECTIONS), 'Toute la chorale'] } };
+  const moiDirige = { $or: [{ dirigeant: u.id }, { 'codirigeants.user': u.id }] };
+  out.prochainesSeances = await Seance.find({ ...mesChorales, date: { $gte: now }, statut: { $ne: 'Annulée' } })
+    .populate('dirigeant', 'nom').populate('codirigeants.user', 'nom').populate('pointeur', 'nom').populate('publieur', 'nom')
+    .sort({ date: 1, type: -1 }).limit(4);
 
   // Dirigeant : séances confiées, réponses attendues
   if (peut(u, 'planning.repondre')) {
-    out.mesSeances = await Seance.countDocuments({ date: { $gte: now }, dirigeant: u.id, statut: { $ne: 'Annulée' } });
-    out.reponsesAttendues = await Seance.countDocuments({ date: { $gte: now }, dirigeant: u.id, statut: 'En attente de réponse' });
+    out.mesSeances = await Seance.countDocuments({ date: { $gte: now }, ...moiDirige, statut: { $ne: 'Annulée' } });
+    out.reponsesAttendues = await Seance.countDocuments({
+      date: { $gte: now }, statut: { $ne: 'Annulée' },
+      $or: [{ dirigeant: u.id, statut: 'En attente de réponse' }, { codirigeants: { $elemMatch: { user: u.id, reponse: 'En attente' } } }]
+    });
     out.remplacements = await Seance.countDocuments({ date: { $gte: now }, statut: 'Remplaçant à désigner' });
   }
 
   // Dirigeant responsable : ce qu'il reste à organiser
-  if (peut(u, 'planning.organiser')) {
-    out.seancesAAffecter = await Seance.countDocuments({ date: { $gte: now, $lte: dans14 }, statut: 'À affecter' });
-    out.remplacements = await Seance.countDocuments({ date: { $gte: now }, statut: 'Remplaçant à désigner' });
-    out.volontairesProposes = await Seance.countDocuments({ date: { $gte: now }, statut: { $in: ['Remplaçant à désigner', 'À affecter'] }, 'volontaires.0': { $exists: true } });
-    out.sansReponse = await Seance.countDocuments({ date: { $gte: now, $lte: dans14 }, statut: 'En attente de réponse' });
+  // Organisateur du planning (le responsable ; un dirigeant délégué pour la chorale instrumentale)
+  const organisees = ['Toute la chorale', ...SECTIONS].filter((x) => organisePlanning(u, x));
+  if (organisees.length) {
+    const miennes = { section: { $in: organisees } };
+    out.seancesAAffecter = await Seance.countDocuments({ ...miennes, date: { $gte: now, $lte: dans14 }, statut: 'À affecter' });
+    out.remplacements = await Seance.countDocuments({ ...miennes, date: { $gte: now }, statut: 'Remplaçant à désigner' });
+    out.volontairesProposes = await Seance.countDocuments({ ...miennes, date: { $gte: now }, statut: { $in: ['Remplaçant à désigner', 'À affecter'] }, 'volontaires.0': { $exists: true } });
+    out.sansReponse = await Seance.countDocuments({ ...miennes, date: { $gte: now, $lte: dans14 }, statut: 'En attente de réponse' });
   }
 
   if (peut(u, 'salon.acceder')) {
@@ -48,14 +59,18 @@ export const resume = async (req, res) => {
   out.messagesPrivesNonLus = await MessagePrive.countDocuments({ a: u.id, lu: false });
   {
     const depuis = req.query.choraleDepuis ? new Date(req.query.choraleDepuis) : new Date(Date.now() - 7 * 86400000);
-    out.nouveauxMessagesChorale = await Message.countDocuments({ canal: 'chorale', createdAt: { $gt: depuis }, auteur: { $ne: u.id } });
+    const canaux = ['general', ...(u.choralesConcernees || []).map((x) => (x === 'Voix' ? 'voix' : 'instrumentale'))];
+    out.nouveauxMessagesChorale = await Message.countDocuments({ canal: { $in: canaux }, createdAt: { $gt: depuis }, auteur: { $ne: u.id } });
   }
 
   // Gestionnaire des partitions : séances passées sans liste de cantiques chantés
-  if (peut(u, 'seances.publier')) {
-    out.comptesRendusAPublier = await Seance.countDocuments({
-      date: { $gte: plusJours(now, -21), $lte: now }, statut: { $ne: 'Annulée' }, 'compteRendu.publieLe': null
-    });
+  // Cantiques chantés / joués à publier : séances passées que ce membre peut publier
+  {
+    const candidates = await Seance.find({
+      date: { $gte: plusJours(now, -21), $lte: now }, statut: { $ne: 'Annulée' }, 'compteRendu.publieLe': null,
+      ...(peut(u, 'seances.publier') ? {} : { publieur: u.id })
+    }).select('section publieur');
+    out.comptesRendusAPublier = candidates.filter((s) => publieSeance(u, s)).length;
   }
 
   // Devoirs à corriger : seulement les rendus que ce dirigeant peut voir
@@ -80,10 +95,8 @@ export const resume = async (req, res) => {
     });
   }
 
-  // Liste de présence confiée par le responsable
-  if (u.delegations?.includes('presences')) {
-    out.pointagesConfies = await Seance.countDocuments({ date: { $gte: now, $lte: plusJours(now, 7) }, pointeur: u.id, statut: { $ne: 'Annulée' } });
-  }
+  // Liste de présence confiée pour une séance (cette semaine)
+  out.pointagesConfies = await Seance.countDocuments({ date: { $gte: plusJours(now, -1), $lte: plusJours(now, 7) }, pointeur: u.id, statut: { $ne: 'Annulée' } });
 
   // Choriste (y compris le gestionnaire des partitions) : devoirs à rendre
   if (!peut(u, 'devoirs.donner')) {

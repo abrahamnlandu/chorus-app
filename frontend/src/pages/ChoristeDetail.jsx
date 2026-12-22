@@ -7,7 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import { peut } from '../utils/roles';
 import ChoristeForm from '../components/ChoristeForm';
 import Loader from '../components/Loader';
-import { pupitreTag, initiale, age, trancheAge, formatDate, libelleSections } from '../theme';
+import { pupitreTag, initiale, age, trancheAge, formatDate, libelleSections, genreCourt } from '../theme';
 
 export default function ChoristeDetail() {
   const { id } = useParams();
@@ -56,7 +56,7 @@ export default function ChoristeDetail() {
         <div className="relative flex flex-col sm:flex-row sm:items-center gap-6">
           <div className="avatar w-24 h-24 text-4xl ring-2 ring-coral-500/40">{initiale(c.nom)}</div>
           <div className="flex-1">
-            <p className="eyebrow mb-1">{c.genre} · {libelleSections(c)}</p>
+            <p className="eyebrow mb-1">{genreCourt(c.genre)} · {libelleSections(c)}</p>
             <h1 className="page-title">{c.prenom} {c.nom}</h1>
             <div className="flex flex-wrap gap-2 mt-3">
               {c.pupitre && <span className={pupitreTag[c.pupitre]}>{c.pupitre}</span>}

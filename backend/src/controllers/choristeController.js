@@ -1,4 +1,7 @@
-import Choriste, { normaliserSections } from '../models/Choriste.js';
+import mongoose from 'mongoose';
+import Seance from '../models/Seance.js';
+import { peut } from '../config/permissions.js';
+import Choriste, { normaliserSections, FONCTIONS_DIRIGEANTS } from '../models/Choriste.js';
 
 export const getAll = async (req, res) => {
   const { pupitre, actif, section } = req.query;
@@ -59,4 +62,21 @@ export const update = async (req, res) => {
 export const remove = async (req, res) => {
   await Choriste.findByIdAndDelete(req.params.id);
   res.json({ message: 'Choriste supprimé' });
+};
+
+/**
+ * Liste d'appel (champs utiles au pointage) : pour qui fait la liste de présence,
+ * y compris le pointeur désigné d'une séance.
+ */
+export const appel = async (req, res) => {
+  let autorise = peut(req.user, 'presences.pointer') || peut(req.user, 'choristes.voir');
+  if (!autorise && req.query.seance && mongoose.isValidObjectId(req.query.seance)) {
+    const s = await Seance.findById(req.query.seance).select('pointeur');
+    autorise = String(s?.pointeur || '') === req.user.id;
+  }
+  if (!autorise) return res.status(403).json({ message: 'Vous ne faites pas la liste de présence' });
+  // Les dirigeants ne sont pas pointés : seuls ceux qui ont conduit la séance sont notés
+  const filter = { actif: true, fonction: { $nin: FONCTIONS_DIRIGEANTS } };
+  if (['Voix', 'Instrumentale'].includes(req.query.section)) filter.sections = req.query.section;
+  res.json(await Choriste.find(filter).select('nom prenom genre pupitre sections instrument fonction actif').sort({ nom: 1 }));
 };

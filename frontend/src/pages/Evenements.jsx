@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus, Calendar, Trash2, Edit, Clock, MapPin, Music } from 'lucide-react';
 import { evenementService } from '../services/evenementService';
-import { typeTag } from '../theme';
+import { typeTag, sectionTag } from '../theme';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import { peut } from '../utils/roles';
@@ -33,7 +33,10 @@ export default function Evenements() {
           <span className="text-[10px] font-semibold uppercase tracking-wider">{new Date(e.date).toLocaleDateString('fr-FR', { month: 'short' })}</span>
           <span className="font-display text-xl font-semibold leading-none text-cream-50">{new Date(e.date).getDate()}</span>
         </div>
-        <span className={typeTag[e.type] || 'tag-muted'}>{e.type}</span>
+        <div className="flex flex-col items-end gap-1">
+          <span className={typeTag[e.type] || 'tag-muted'}>{e.type}</span>
+          {e.section && e.section !== 'Toute la chorale' && <span className={sectionTag[e.section] || 'tag-muted'}>{e.section === 'Voix' ? 'Chorale voix' : 'Chorale instrumentale'}</span>}
+        </div>
       </div>
       <h3 className="font-semibold text-cream-50 mb-1">{e.titre}</h3>
       <div className="space-y-1 text-sm text-cream-400 mb-3">

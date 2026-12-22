@@ -4,6 +4,8 @@ const evenementSchema = new mongoose.Schema({
   titre: { type: String, required: true },
   type: { type: String, enum: ['Culte', 'Répétition', 'Concert', 'Répétition générale', 'Autre'], required: true },
   date: { type: Date, required: true },
+  // Chorale concernée : chacun ne voit que les événements de sa (ses) chorale(s)
+  section: { type: String, enum: ['Toute la chorale', 'Voix', 'Instrumentale'], default: 'Toute la chorale' },
   heureDebut: String,
   heureFin: String,
   lieu: String,

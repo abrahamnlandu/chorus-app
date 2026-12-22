@@ -14,10 +14,17 @@ const seanceSchema = new mongoose.Schema({
   date: { type: Date, required: true },
   type: { type: String, enum: ['Répétition', 'Culte'], required: true },
   section: { type: String, enum: ['Toute la chorale', 'Voix', 'Instrumentale'], default: 'Toute la chorale' },
-  heure: String,                // « 15:00 » ou libellé (« Après le culte »)
+  heure: String,                // « 15:30 – 17:30 » ou libellé (« Matin »)
   titre: String,
   instrumentalePreste: { type: Boolean, default: false }, // dimanche : la chorale instrumentale preste
-  dirigeant: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  dirigeant: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },            // dirigeant principal
+  // Autres dirigeants qui conduisent aussi la séance (chacun répond pour lui)
+  codirigeants: [{
+    _id: false,
+    user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    reponse: { type: String, enum: ['En attente', 'Disponible'], default: 'En attente' }
+  }],
+  ferie: String,                // nom du jour férié (culte du matin)
   statut: { type: String, enum: STATUTS_SEANCE, default: 'À affecter' },
   affectePar: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   affecteLe: Date,
@@ -26,14 +33,20 @@ const seanceSchema = new mongoose.Schema({
   dirigeantInitial: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, // celui qui s'est déclaré indisponible
   volontaires: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],     // dirigeants disponibles pour remplacer
   pointeur: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },           // chargé de la liste de présence
+  publieur: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },           // chargé de publier les cantiques chantés
   chants: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Chant' }], // cantiques prévus
   notes: String,
-  // Après la séance, publié par le gestionnaire des partitions : ce qui a réellement été chanté
+  // Après la séance : cantiques chantés (voix) ou joués (instrumentale), et qui les a dirigés
   compteRendu: {
-    chants: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Chant' }],
-    autresChants: [String],          // cantiques absents du répertoire
-    dirigeant: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, // qui a conduit la séance
-    dirigeantExterne: String,        // dirigeant invité
+    morceaux: [{
+      _id: false,
+      chant: { type: mongoose.Schema.Types.ObjectId, ref: 'Chant' },
+      titre: String,                 // cantique absent du répertoire
+      dirigeant: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+      dirigeantExterne: String
+    }],
+    dirigeants: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }], // qui a conduit la séance
+    dirigeantsExternes: [String],    // dirigeants invités
     remarques: String,
     publiePar: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     publieLe: Date

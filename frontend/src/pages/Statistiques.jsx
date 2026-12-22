@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { BarChart3, TrendingUp, Users, Trophy } from 'lucide-react';
 import { presenceService } from '../services/presenceService';
 import { choristeService } from '../services/choristeService';
-import { PUPITRES, pupitreTag, pupitreBar, initiale } from '../theme';
+import { PUPITRES, pupitreTag, pupitreBar, initiale, nomComplet } from '../theme';
 
 const rangStyle = [
   'bg-gold-400 text-navy-950',          // 1er : or
@@ -104,7 +104,7 @@ export default function Statistiques() {
                   </div>
                   <div className="avatar w-9 h-9 text-sm">{initiale(c.nom)}</div>
                   <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-cream-50 truncate">{c.genre} {c.nom}</p>
+                    <p className="font-semibold text-cream-50 truncate">{nomComplet(c)}</p>
                     <div className="progress h-1 mt-1.5">
                       <div className="progress-bar" style={{ width: `${(c.count / maxCount) * 100}%` }} />
                     </div>

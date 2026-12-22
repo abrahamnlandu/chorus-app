@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Music2, Mic2, Send, Pencil, Trash2, Plus, X, ChevronUp, ChevronDown, Search, FileText, Printer, CalendarClock } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Music2, Mic2, Send, Pencil, Trash2, Plus, X, ChevronUp, ChevronDown, Search, FileText, Printer, CalendarClock, Guitar, Check } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { planningService } from '../services/planningService';
 import { chantService } from '../services/chantService';
@@ -11,7 +11,8 @@ import { PageHeader, EmptyState } from '../components/ui';
 import Modal from '../components/Modal';
 import Loader from '../components/Loader';
 import PartageTexte from '../components/PartageTexte';
-import { peut, estDirigeant } from '../utils/roles';
+import { peut, estDirigeant, choralesDeUser, LIBELLE_CHORALE } from '../utils/roles';
+import { sectionsPartitions } from '../utils/permissions';
 import { typeTag, formatDate } from '../theme';
 import { imprimer, texteListe } from '../utils/impression';
 
@@ -19,20 +20,47 @@ const EXTERNE = '__externe__';
 const idDe = (v) => (v && typeof v === 'object' ? v._id : v) || '';
 const titreSeance = (s) => `${s.titre || s.type} — ${formatDate(s.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`;
 const libelleChant = (c) => (c.numero ? `${c.numero}. ${c.titre}` : c.titre);
-const dirigeantCR = (cr) => cr?.dirigeant?.nom || (cr?.dirigeantExterne ? `${cr.dirigeantExterne} (invité)` : '');
-const chantsCR = (cr) => [...(cr.chants || []).map(libelleChant), ...(cr.autresChants || [])];
+/** « Cantiques chantés » pour la chorale voix, « Cantiques joués » pour l'instrumentale */
+const motCantiques = (section) => (section === 'Instrumentale' ? 'Cantiques joués' : 'Cantiques chantés');
 
-/** Formulaire du gestionnaire des partitions : cantiques chantés et dirigeant de la séance */
+const libelleMorceau = (m) => (m.chant ? libelleChant(m.chant) : m.titre);
+const dirigeantMorceau = (m) => m.dirigeant?.nom || m.dirigeantExterne || '';
+/** Tous ceux qui ont dirigé la séance */
+const dirigeantsCR = (cr) => {
+  const noms = [...(cr?.dirigeants || []).map((d) => d.nom), ...(cr?.dirigeantsExternes || [])];
+  (cr?.morceaux || []).forEach((m) => { const n = dirigeantMorceau(m); if (n && !noms.includes(n)) noms.push(n); });
+  return noms;
+};
+const lignesCR = (cr) => (cr?.morceaux || []).map((m) => (dirigeantMorceau(m) ? `${libelleMorceau(m)} — ${dirigeantMorceau(m)}` : libelleMorceau(m)));
+
+/** Même règle que le serveur : dirigeants, gestionnaire des partitions de cette chorale, ou membre désigné */
+function publieSeance(user, s) {
+  const moi = user?._id || user?.id;
+  if (idDe(s.publieur) === moi) return true;
+  if (!peut(user, 'seances.publier')) return false;
+  if (estDirigeant(user) || user?.role === 'admin') return true;
+  const gerees = sectionsPartitions(user);
+  return s.section === 'Toute la chorale' ? gerees.length > 0 : gerees.includes(s.section);
+}
+
+/** Publication : les cantiques dans l'ordre, chacun avec le dirigeant qui l'a conduit */
 function FormCompteRendu({ seance, onClose, onPublie }) {
   const cr = seance.compteRendu?.publieLe ? seance.compteRendu : null;
+  const instru = seance.section === 'Instrumentale';
   const [repertoire, setRepertoire] = useState([]);
   const [dirigeants, setDirigeants] = useState([]);
-  const [chants, setChants] = useState(() => (cr ? cr.chants : seance.chants || []).map((c) => ({ _id: c._id, titre: c.titre, numero: c.numero })));
-  const [autres, setAutres] = useState((cr?.autresChants || []).join('\n'));
-  const dirigeantInitial = idDe(cr?.dirigeant) || idDe(seance.dirigeantPresence) || (!seance.dirigeantExternePresence && idDe(seance.dirigeant)) || '';
-  const externeInitial = cr ? cr.dirigeantExterne || '' : seance.dirigeantExternePresence || '';
-  const [dirigeant, setDirigeant] = useState(externeInitial && !dirigeantInitial ? EXTERNE : dirigeantInitial);
-  const [externe, setExterne] = useState(externeInitial);
+  // Dirigeants de la séance : publiés, sinon ceux de la liste de présence, sinon ceux du planning
+  const [qui, setQui] = useState(() => {
+    if (cr) return (cr.dirigeants || []).map(idDe);
+    if (seance.dirigeantsPresence?.length || seance.dirigeantsExternesPresence?.length) return seance.dirigeantsPresence.map(idDe);
+    return [seance.dirigeant, ...(seance.codirigeants || []).map((c) => c.user)].filter(Boolean).map(idDe);
+  });
+  const [invites, setInvites] = useState(() => (cr ? cr.dirigeantsExternes || [] : seance.dirigeantsExternesPresence || []));
+  const [invite, setInvite] = useState('');
+  const [morceaux, setMorceaux] = useState(() => (cr
+    ? cr.morceaux.map((m) => ({ chant: m.chant, titre: m.titre || '', dirigeant: m.dirigeant ? idDe(m.dirigeant) : m.dirigeantExterne ? `${EXTERNE}${m.dirigeantExterne}` : '' }))
+    : (seance.chants || []).map((c) => ({ chant: c, titre: '', dirigeant: '' }))));
+  const [libre, setLibre] = useState('');
   const [remarques, setRemarques] = useState(cr?.remarques || '');
   const [q, setQ] = useState('');
   const [envoi, setEnvoi] = useState(false);
@@ -46,69 +74,109 @@ function FormCompteRendu({ seance, onClose, onPublie }) {
     if (!q.trim()) return [];
     const t = q.trim().toLowerCase();
     return repertoire
-      .filter((c) => !chants.some((x) => x._id === c._id))
+      .filter((c) => !morceaux.some((m) => idDe(m.chant) === c._id))
       .filter((c) => `${c.numero || ''} ${c.titre}`.toLowerCase().includes(t))
       .slice(0, 8);
-  }, [q, repertoire, chants]);
+  }, [q, repertoire, morceaux]);
 
-  const ajouter = (c) => { setChants((l) => [...l, { _id: c._id, titre: c.titre, numero: c.numero }]); setQ(''); };
-  const deplacer = (i, d) => setChants((l) => {
+  // Choix de dirigeant pour chaque cantique : ceux de la séance (comptes et invités)
+  const choixDirigeants = [
+    ...dirigeants.filter((d) => qui.includes(d._id)).map((d) => [d._id, d.nom]),
+    ...invites.map((n) => [`${EXTERNE}${n}`, `${n} (invité)`])
+  ];
+  const parDefaut = choixDirigeants.length === 1 ? choixDirigeants[0][0] : '';
+
+  const ajouter = (c) => { setMorceaux((l) => [...l, { chant: c, titre: '', dirigeant: parDefaut }]); setQ(''); };
+  const ajouterLibre = () => {
+    const t = libre.trim();
+    if (!t) return;
+    setMorceaux((l) => [...l, { chant: null, titre: t, dirigeant: parDefaut }]);
+    setLibre('');
+  };
+  const deplacer = (i, d) => setMorceaux((l) => {
     const n = [...l];
     [n[i], n[i + d]] = [n[i + d], n[i]];
     return n;
   });
+  const changer = (i, v) => setMorceaux((l) => l.map((m, j) => (j === i ? { ...m, dirigeant: v } : m)));
+  const basculer = (id) => setQui((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
+  const ajouterInvite = () => {
+    const n = invite.trim();
+    if (n) setInvites((l) => [...new Set([...l, n])]);
+    setInvite('');
+  };
 
   const publier = async (e) => {
     e.preventDefault();
-    const autresChants = autres.split('\n').map((x) => x.trim()).filter(Boolean);
-    if (!chants.length && !autresChants.length) return toast.error('Indiquez au moins un cantique chanté');
-    if (dirigeant === EXTERNE && !externe.trim()) return toast.error('Indiquez le nom du dirigeant invité');
+    if (!morceaux.length) return toast.error('Indiquez au moins un cantique');
     setEnvoi(true);
     try {
       await planningService.publierCompteRendu(seance._id, {
-        chants: chants.map((c) => c._id),
-        autresChants,
-        dirigeant: dirigeant && dirigeant !== EXTERNE ? dirigeant : null,
-        dirigeantExterne: dirigeant === EXTERNE ? externe.trim() : '',
+        morceaux: morceaux.map((m) => ({
+          chant: m.chant ? idDe(m.chant) : null,
+          titre: m.chant ? '' : m.titre,
+          dirigeant: m.dirigeant && !m.dirigeant.startsWith(EXTERNE) ? m.dirigeant : null,
+          dirigeantExterne: m.dirigeant?.startsWith(EXTERNE) ? m.dirigeant.slice(EXTERNE.length) : ''
+        })),
+        dirigeants: qui,
+        dirigeantsExternes: invites,
         remarques
       });
-      toast.success(cr ? 'Liste mise à jour' : 'Liste publiée : elle est annoncée dans la discussion de la chorale');
+      toast.success(cr ? 'Liste mise à jour' : `Liste publiée : elle est annoncée dans la discussion de la ${instru ? 'chorale instrumentale' : 'chorale'}`);
       onPublie();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Publication impossible');
     } finally { setEnvoi(false); }
   };
 
+  const mot = motCantiques(seance.section);
   return (
-    <Modal title={cr ? 'Modifier les cantiques chantés' : 'Publier les cantiques chantés'} onClose={onClose} size="max-w-2xl">
+    <Modal title={`${cr ? 'Modifier' : 'Publier'} les ${mot.toLowerCase()}`} onClose={onClose} size="max-w-2xl">
       <form onSubmit={publier} className="p-6 space-y-5">
         <div className="surface p-3 flex items-center gap-3">
           <span className={typeTag[seance.type] || 'tag-muted'}>{seance.type}</span>
           <p className="text-sm font-semibold text-cream-50 first-letter:uppercase">{titreSeance(seance)}</p>
+          {instru && <span className="tag-sky ml-auto"><Guitar size={11} /> Instrumentale</span>}
         </div>
 
         <div>
-          <label className="label flex items-center gap-1.5"><Mic2 size={13} /> {seance.type === 'Culte' ? 'Service dirigé par' : 'Répétition conduite par'}</label>
-          <select className="input" value={dirigeant} onChange={(e) => setDirigeant(e.target.value)}>
-            <option value="">— Non précisé —</option>
-            {dirigeants.map((d) => <option key={d._id} value={d._id}>{d.nom}</option>)}
-            <option value={EXTERNE}>Dirigeant invité (hors Chorus)…</option>
-          </select>
-          {dirigeant === EXTERNE && <input className="input mt-2" placeholder="Nom du dirigeant invité" value={externe} onChange={(e) => setExterne(e.target.value)} />}
-          {seance.dirigeant && <p className="hint">Prévu au planning : {seance.dirigeant.nom}{seance.dirigeantPresence && ` · noté sur la liste de présence : ${seance.dirigeantPresence.nom}`}</p>}
+          <label className="label flex items-center gap-1.5"><Mic2 size={13} /> {seance.type === 'Culte' ? 'Service dirigé par' : 'Répétition conduite par'} ({qui.length + invites.length})</label>
+          <div className="flex flex-wrap gap-1.5">
+            {dirigeants.map((d) => (
+              <button type="button" key={d._id} onClick={() => basculer(d._id)} className={qui.includes(d._id) ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'}>
+                {qui.includes(d._id) && <Check size={12} />} {d.nom}
+              </button>
+            ))}
+            {invites.map((n) => (
+              <button type="button" key={n} onClick={() => setInvites((l) => l.filter((x) => x !== n))} className="btn-primary btn-sm" title="Retirer">
+                {n} (invité) <X size={12} />
+              </button>
+            ))}
+          </div>
+          <div className="flex gap-2 mt-2">
+            <input className="input py-1.5 text-sm" placeholder="Dirigeant invité (hors Chorus)" value={invite}
+              onChange={(e) => setInvite(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); ajouterInvite(); } }} />
+            <button type="button" onClick={ajouterInvite} className="btn-secondary btn-sm"><Plus size={14} /> Ajouter</button>
+          </div>
         </div>
 
         <div>
-          <label className="label">Cantiques chantés, dans l'ordre</label>
-          {chants.length === 0 && <p className="text-sm text-cream-400 mb-2">Aucun cantique pour l'instant : cherchez-les dans le répertoire ci-dessous.</p>}
+          <label className="label">{mot}, dans l'ordre, avec le dirigeant de chacun</label>
+          {morceaux.length === 0 && <p className="text-sm text-cream-400 mb-2">Aucun cantique pour l'instant : cherchez-les dans le répertoire ci-dessous.</p>}
           <ol className="space-y-1.5 mb-3">
-            {chants.map((c, i) => (
-              <li key={c._id} className="surface flex items-center gap-2 p-2 pl-3">
+            {morceaux.map((m, i) => (
+              <li key={`${idDe(m.chant) || m.titre}-${i}`} className="surface flex flex-wrap items-center gap-2 p-2 pl-3">
                 <span className="text-xs text-cream-400 w-5 text-right tabular-nums">{i + 1}.</span>
-                <span className="flex-1 text-sm text-cream-50 truncate">{libelleChant(c)}</span>
+                <span className="flex-1 min-w-[10rem] text-sm text-cream-50 truncate">
+                  {libelleMorceau(m)}{!m.chant && <span className="text-xs text-cream-400"> (hors répertoire)</span>}
+                </span>
+                <select className="input py-1 text-sm w-auto max-w-[180px]" value={m.dirigeant} onChange={(e) => changer(i, e.target.value)} aria-label="Dirigé par">
+                  <option value="">Dirigé par…</option>
+                  {choixDirigeants.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                </select>
                 <button type="button" onClick={() => deplacer(i, -1)} disabled={i === 0} className="icon-btn p-1 disabled:opacity-30" aria-label="Monter"><ChevronUp size={15} /></button>
-                <button type="button" onClick={() => deplacer(i, 1)} disabled={i === chants.length - 1} className="icon-btn p-1 disabled:opacity-30" aria-label="Descendre"><ChevronDown size={15} /></button>
-                <button type="button" onClick={() => setChants((l) => l.filter((x) => x._id !== c._id))} className="icon-btn-danger p-1" aria-label="Retirer"><X size={15} /></button>
+                <button type="button" onClick={() => deplacer(i, 1)} disabled={i === morceaux.length - 1} className="icon-btn p-1 disabled:opacity-30" aria-label="Descendre"><ChevronDown size={15} /></button>
+                <button type="button" onClick={() => setMorceaux((l) => l.filter((_, j) => j !== i))} className="icon-btn-danger p-1" aria-label="Retirer"><X size={15} /></button>
               </li>
             ))}
           </ol>
@@ -126,11 +194,11 @@ function FormCompteRendu({ seance, onClose, onPublie }) {
               </div>
             )}
           </div>
-        </div>
-
-        <div>
-          <label className="label">Autres cantiques (hors répertoire)</label>
-          <textarea className="input" rows={2} value={autres} onChange={(e) => setAutres(e.target.value)} placeholder="Un cantique par ligne" />
+          <div className="flex gap-2 mt-2">
+            <input className="input py-1.5 text-sm" placeholder="Cantique hors répertoire" value={libre}
+              onChange={(e) => setLibre(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); ajouterLibre(); } }} />
+            <button type="button" onClick={ajouterLibre} className="btn-secondary btn-sm"><Plus size={14} /> Ajouter</button>
+          </div>
         </div>
 
         <div>
@@ -150,150 +218,169 @@ function FormCompteRendu({ seance, onClose, onPublie }) {
 export default function CantiquesChantes() {
   const { user } = useAuth();
   const { rafraichir } = useActivite();
-  const publie = peut(user, 'seances.publier');
+  const [params] = useSearchParams();
+  const chorales = choralesDeUser(user);
+  const [chorale, setChorale] = useState(chorales.includes(params.get('chorale')) ? params.get('chorale') : chorales[0]);
   const [data, setData] = useState(null);
   const [type, setType] = useState('');
   const [q, setQ] = useState('');
   const [form, setForm] = useState(null);
   const [texte, setTexte] = useState(null);
+  const mot = motCantiques(chorale);
 
   const charger = useCallback(() => {
-    planningService.comptesRendus({ limite: 100 }).then(({ data: d }) => setData(d)).catch(() => setData({ publies: [] }));
-  }, []);
-  useEffect(() => { charger(); }, [charger]);
+    planningService.comptesRendus({ limite: 100, chorale }).then(({ data: d }) => setData(d)).catch(() => setData({ publies: [] }));
+  }, [chorale]);
+  useEffect(() => { setData(null); charger(); }, [charger]);
 
   const visibles = useMemo(() => (data?.publies || []).filter((s) => {
     if (type && s.type !== type) return false;
     if (!q.trim()) return true;
     const t = q.trim().toLowerCase();
-    return chantsCR(s.compteRendu).some((c) => c.toLowerCase().includes(t)) || dirigeantCR(s.compteRendu).toLowerCase().includes(t);
+    return lignesCR(s.compteRendu).some((c) => c.toLowerCase().includes(t)) || dirigeantsCR(s.compteRendu).join(' ').toLowerCase().includes(t);
   }), [data, type, q]);
 
   const retirer = async (s) => {
-    if (!confirm(`Retirer la liste des cantiques chantés de la ${s.titre || s.type} ?`)) return;
+    if (!confirm(`Retirer la liste des ${motCantiques(s.section).toLowerCase()} de la ${s.titre || s.type} ?`)) return;
     try { await planningService.retirerCompteRendu(s._id); toast.success('Liste retirée'); charger(); rafraichir(); }
     catch (err) { toast.error(err.response?.data?.message || 'Action impossible'); }
   };
 
   const texteSeance = (s) => texteListe({
-    titre: `Cantiques chantés — ${titreSeance(s)}`,
-    sousTitre: dirigeantCR(s.compteRendu) ? `Dirigé par ${dirigeantCR(s.compteRendu)}` : '',
-    groupes: [[null, chantsCR(s.compteRendu)]]
+    titre: `${motCantiques(s.section)} — ${titreSeance(s)}`,
+    sousTitre: dirigeantsCR(s.compteRendu).length ? `Dirigé par ${dirigeantsCR(s.compteRendu).join(', ')}` : '',
+    groupes: [[null, lignesCR(s.compteRendu)]]
   }) + (s.compteRendu.remarques ? `\n\n${s.compteRendu.remarques}` : '');
 
   const imprimerTout = () => imprimer({
-    titre: 'Cantiques chantés',
-    sousTitre: `${visibles.length} séance${visibles.length > 1 ? 's' : ''}${type ? ` · ${type === 'Culte' ? 'cultes' : 'répétitions'}` : ''}`,
-    colonnes: [{ label: 'Cantique' }],
+    titre: mot,
+    sousTitre: `${LIBELLE_CHORALE[chorale]} · ${visibles.length} séance${visibles.length > 1 ? 's' : ''}${type ? ` · ${type === 'Culte' ? 'cultes' : 'répétitions'}` : ''}`,
+    colonnes: [{ label: 'Cantique' }, { label: 'Dirigé par' }],
     numerotationParBloc: true,
     blocs: visibles.map((s) => ({
       titre: titreSeance(s),
-      detail: dirigeantCR(s.compteRendu) ? `Dirigé par ${dirigeantCR(s.compteRendu)}` : '',
-      lignes: chantsCR(s.compteRendu).map((c) => [c])
+      detail: dirigeantsCR(s.compteRendu).length ? `Dirigé par ${dirigeantsCR(s.compteRendu).join(', ')}` : '',
+      lignes: (s.compteRendu.morceaux || []).map((m) => [libelleMorceau(m), dirigeantMorceau(m)])
     }))
   });
 
-  if (data === null) return <Loader />;
-  const aPublier = data.aPublier || [];
+  const aPublier = data?.aPublier || [];
 
   return (
     <div className="space-y-8">
       <PageHeader
         eyebrow="Musique"
-        title="Cantiques chantés"
-        subtitle="Après chaque répétition et chaque culte, le gestionnaire des partitions publie les cantiques chantés et le dirigeant qui a conduit la séance."
+        title={chorales.length > 1 ? 'Cantiques chantés et joués' : mot}
+        subtitle="Après chaque répétition et chaque culte, un dirigeant, le gestionnaire des partitions ou le membre désigné publie les cantiques et qui les a dirigés."
       >
         <button onClick={imprimerTout} disabled={!visibles.length} className="btn-secondary"><Printer size={16} /> Imprimer / PDF</button>
       </PageHeader>
 
-      {publie && aPublier.length > 0 && (
-        <section className="card border-gold-400/30">
-          <div className="flex items-center gap-3 mb-4">
-            <div className="tile-gold w-9 h-9"><CalendarClock size={16} /></div>
-            <div>
-              <h2 className="section-title">À publier</h2>
-              <p className="text-xs text-cream-400">Séances des trois dernières semaines sans liste de cantiques</p>
-            </div>
-          </div>
-          <ul className="divide-y divide-navy-800">
-            {aPublier.map((s) => (
-              <li key={s._id} className="flex flex-wrap items-center gap-3 py-3">
-                <span className={typeTag[s.type] || 'tag-muted'}>{s.type}</span>
-                <div className="flex-1 min-w-[12rem]">
-                  <p className="text-sm font-semibold text-cream-50 first-letter:uppercase">{titreSeance(s)}</p>
-                  <p className="text-xs text-cream-400">
-                    {s.dirigeantPresence ? `Dirigée par ${s.dirigeantPresence.nom} (liste de présence)` : s.dirigeant ? `Prévu : ${s.dirigeant.nom}` : 'Dirigeant non affecté'}
-                    {s.chants?.length > 0 && ` · ${s.chants.length} cantique${s.chants.length > 1 ? 's' : ''} prévu${s.chants.length > 1 ? 's' : ''}`}
-                  </p>
-                </div>
-                <button onClick={() => setForm(s)} className="btn-primary btn-sm"><Send size={14} /> Publier</button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <div className="flex flex-col sm:flex-row gap-3">
+      {chorales.length > 1 && (
         <div className="segmented">
-          {[['', 'Tout'], ['Culte', 'Cultes'], ['Répétition', 'Répétitions']].map(([v, l]) => (
-            <button key={l} onClick={() => setType(v)} className={`segment ${type === v ? 'segment-active' : ''}`}>{l}</button>
+          {chorales.map((c) => (
+            <button key={c} onClick={() => setChorale(c)} className={`segment ${chorale === c ? 'segment-active' : ''}`}>
+              {c === 'Voix' ? <Mic2 size={14} /> : <Guitar size={14} />} {motCantiques(c)}
+            </button>
           ))}
         </div>
-        <div className="relative sm:ml-auto sm:w-72">
-          <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-navy-400" />
-          <input className="input py-2 pl-10" placeholder="Chercher un cantique ou un dirigeant…" value={q} onChange={(e) => setQ(e.target.value)} />
-        </div>
-      </div>
-
-      {visibles.length === 0 ? (
-        <EmptyState icon={Music2} title="Aucune liste publiée"
-          text={publie ? 'Après une répétition ou un culte, publiez les cantiques chantés depuis la section « À publier ».' : 'Le gestionnaire des partitions publie ici les cantiques chantés après chaque séance.'} />
-      ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          {visibles.map((s) => {
-            const cr = s.compteRendu;
-            return (
-              <article key={s._id} className="card flex flex-col">
-                <div className="flex items-start gap-3">
-                  <span className={typeTag[s.type] || 'tag-muted'}>{s.type}</span>
-                  <div className="flex-1 min-w-0">
-                    <h3 className="font-semibold text-cream-50">{s.titre || s.type}</h3>
-                    <p className="text-xs text-cream-400 capitalize">{formatDate(s.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
-                  </div>
-                </div>
-                <p className="mt-3 text-sm text-cream-200 flex items-center gap-2">
-                  <Mic2 size={14} className="text-coral-300" />
-                  {dirigeantCR(cr) ? <>Dirigé par <strong className="text-cream-50">{dirigeantCR(cr)}</strong></> : <span className="text-cream-400">Dirigeant non précisé</span>}
-                </p>
-                <ol className="mt-4 space-y-1.5 flex-1">
-                  {(cr.chants || []).map((c, i) => (
-                    <li key={c._id} className="flex gap-2 text-sm">
-                      <span className="text-cream-400 w-5 text-right tabular-nums">{i + 1}.</span>
-                      <Link to={`/chants/${c._id}`} className="text-cream-100 hover:text-coral-300">{libelleChant(c)}</Link>
-                    </li>
-                  ))}
-                  {(cr.autresChants || []).map((t, i) => (
-                    <li key={`a${i}`} className="flex gap-2 text-sm">
-                      <span className="text-cream-400 w-5 text-right tabular-nums">{(cr.chants?.length || 0) + i + 1}.</span>
-                      <span className="text-cream-100">{t} <span className="text-xs text-cream-400">(hors répertoire)</span></span>
-                    </li>
-                  ))}
-                </ol>
-                {cr.remarques && <p className="mt-3 text-sm text-cream-300 italic whitespace-pre-line">{cr.remarques}</p>}
-                <div className="mt-4 pt-3 border-t border-navy-800 flex items-center gap-2">
-                  <p className="text-xs text-cream-400 flex-1">Publié par {cr.publiePar?.nom || '—'}</p>
-                  <button onClick={() => setTexte(s)} className="icon-btn" title="Exporter en texte (WhatsApp, email)"><FileText size={15} /></button>
-                  {publie && <button onClick={() => setForm(s)} className="icon-btn" title="Modifier"><Pencil size={15} /></button>}
-                  {publie && <button onClick={() => retirer(s)} className="icon-btn-danger" title="Retirer"><Trash2 size={15} /></button>}
-                </div>
-              </article>
-            );
-          })}
-        </div>
       )}
 
+      {data === null ? <Loader /> : (<>
+        {aPublier.length > 0 && (
+          <section className="card border-gold-400/30">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="tile-gold w-9 h-9"><CalendarClock size={16} /></div>
+              <div>
+                <h2 className="section-title">À publier</h2>
+                <p className="text-xs text-cream-400">Séances des trois dernières semaines sans liste de cantiques</p>
+              </div>
+            </div>
+            <ul className="divide-y divide-navy-800">
+              {aPublier.map((s) => {
+                const notes = [...(s.dirigeantsPresence || []).map((d) => d.nom), ...(s.dirigeantsExternesPresence || [])];
+                const prevus = [s.dirigeant, ...(s.codirigeants || []).map((c) => c.user)].filter(Boolean).map((d) => d.nom);
+                return (
+                  <li key={s._id} className="flex flex-wrap items-center gap-3 py-3">
+                    <span className={typeTag[s.type] || 'tag-muted'}>{s.type}</span>
+                    <div className="flex-1 min-w-[12rem]">
+                      <p className="text-sm font-semibold text-cream-50 first-letter:uppercase">{titreSeance(s)}</p>
+                      <p className="text-xs text-cream-400">
+                        {notes.length ? `Dirigée par ${notes.join(', ')} (liste de présence)` : prevus.length ? `Prévu : ${prevus.join(', ')}` : 'Dirigeant non affecté'}
+                        {s.chants?.length > 0 && ` · ${s.chants.length} cantique${s.chants.length > 1 ? 's' : ''} prévu${s.chants.length > 1 ? 's' : ''}`}
+                        {s.publieur && ` · confiée à ${s.publieur.nom}`}
+                      </p>
+                    </div>
+                    <button onClick={() => setForm(s)} className="btn-primary btn-sm"><Send size={14} /> Publier</button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
+
+        <div className="flex flex-col sm:flex-row gap-3">
+          <div className="segmented">
+            {[['', 'Tout'], ['Culte', 'Cultes'], ['Répétition', 'Répétitions']].map(([v, l]) => (
+              <button key={l} onClick={() => setType(v)} className={`segment ${type === v ? 'segment-active' : ''}`}>{l}</button>
+            ))}
+          </div>
+          <div className="relative sm:ml-auto sm:w-72">
+            <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-navy-400" />
+            <input className="input py-2 pl-10" placeholder="Chercher un cantique ou un dirigeant…" value={q} onChange={(e) => setQ(e.target.value)} />
+          </div>
+        </div>
+
+        {visibles.length === 0 ? (
+          <EmptyState icon={Music2} title="Aucune liste publiée"
+            text={`Après une répétition ou un culte, les ${mot.toLowerCase()} apparaîtront ici.`} />
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            {visibles.map((s) => {
+              const cr = s.compteRendu;
+              const gere = publieSeance(user, s);
+              const qui = dirigeantsCR(cr);
+              return (
+                <article key={s._id} className="card flex flex-col">
+                  <div className="flex items-start gap-3">
+                    <span className={typeTag[s.type] || 'tag-muted'}>{s.type}</span>
+                    <div className="flex-1 min-w-0">
+                      <h3 className="font-semibold text-cream-50">{s.titre || s.type}</h3>
+                      <p className="text-xs text-cream-400 capitalize">{formatDate(s.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
+                    </div>
+                  </div>
+                  <p className="mt-3 text-sm text-cream-200 flex items-center gap-2">
+                    <Mic2 size={14} className="text-coral-300 shrink-0" />
+                    {qui.length ? <span>Dirigé par <strong className="text-cream-50">{qui.join(', ')}</strong></span> : <span className="text-cream-400">Dirigeant non précisé</span>}
+                  </p>
+                  <ol className="mt-4 space-y-1.5 flex-1">
+                    {(cr.morceaux || []).map((m, i) => (
+                      <li key={i} className="flex gap-2 text-sm">
+                        <span className="text-cream-400 w-5 text-right tabular-nums">{i + 1}.</span>
+                        <span className="flex-1 min-w-0">
+                          {m.chant ? <Link to={`/chants/${m.chant._id}`} className="text-cream-100 hover:text-coral-300">{libelleChant(m.chant)}</Link>
+                            : <span className="text-cream-100">{m.titre} <span className="text-xs text-cream-400">(hors répertoire)</span></span>}
+                          {qui.length > 1 && dirigeantMorceau(m) && <span className="text-xs text-cream-400"> — {dirigeantMorceau(m)}</span>}
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                  {cr.remarques && <p className="mt-3 text-sm text-cream-300 italic whitespace-pre-line">{cr.remarques}</p>}
+                  <div className="mt-4 pt-3 border-t border-navy-800 flex items-center gap-2">
+                    <p className="text-xs text-cream-400 flex-1">Publié par {cr.publiePar?.nom || '—'}</p>
+                    <button onClick={() => setTexte(s)} className="icon-btn" title="Exporter en texte (WhatsApp, email)"><FileText size={15} /></button>
+                    {gere && <button onClick={() => setForm(s)} className="icon-btn" title="Modifier"><Pencil size={15} /></button>}
+                    {gere && <button onClick={() => retirer(s)} className="icon-btn-danger" title="Retirer"><Trash2 size={15} /></button>}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </>)}
+
       {form && <FormCompteRendu seance={form} onClose={() => setForm(null)} onPublie={() => { setForm(null); charger(); rafraichir(); }} />}
-      {texte && <PartageTexte titre={`Cantiques chantés — ${texte.titre || texte.type}`} texte={texteSeance(texte)} onClose={() => setTexte(null)} />}
+      {texte && <PartageTexte titre={`${motCantiques(texte.section)} — ${texte.titre || texte.type}`} texte={texteSeance(texte)} onClose={() => setTexte(null)} />}
     </div>
   );
 }

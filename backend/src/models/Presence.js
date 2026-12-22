@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 /**
  * Liste de présence d'une répétition ou d'un culte.
  * Les retardataires figurent parmi les présents et, en plus, dans « choristesRetard ».
+ * Les dirigeants ne sont pas pointés : seuls ceux qui ont conduit la séance sont notés.
  */
 const presenceSchema = new mongoose.Schema({
   date: { type: Date, required: true },
@@ -11,9 +12,9 @@ const presenceSchema = new mongoose.Schema({
   section: { type: String, enum: ['Toute la chorale', 'Voix', 'Instrumentale'], default: 'Toute la chorale' },
   titre: String,
   seance: { type: mongoose.Schema.Types.ObjectId, ref: 'Seance' },
-  // Dirigeant qui a effectivement conduit la répétition ou le service
-  dirigeant: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
-  dirigeantExterne: String, // dirigeant invité, sans compte dans Chorus
+  // Dirigeant(s) qui ont effectivement conduit la répétition ou le service
+  dirigeants: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+  dirigeantsExternes: [String], // dirigeants invités, sans compte dans Chorus
   choristesPresents: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Choriste' }],
   choristesRetard: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Choriste' }],
   choristesAbsents: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Choriste' }],

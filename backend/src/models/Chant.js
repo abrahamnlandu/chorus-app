@@ -8,6 +8,7 @@ import { FORMATS } from './Recueil.js';
 const partitionSchema = new mongoose.Schema({
   titre: String,
   format: { type: String, enum: FORMATS, default: 'Partition libre' },
+  chorale: { type: String, enum: ['Voix', 'Instrumentale'], default: 'Voix' }, // classement de quelle chorale
   recueil: { type: mongoose.Schema.Types.ObjectId, ref: 'Recueil' },
   numero: String,      // numéro ou page dans le recueil
   emplacement: String, // partitions libres : classeur, chemise, tiroir…

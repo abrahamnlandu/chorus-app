@@ -1,7 +1,7 @@
 import DemandePartition from '../models/DemandePartition.js';
 import User from '../models/User.js';
 import { sendMail } from '../config/mailer.js';
-import { peut } from '../config/permissions.js';
+import { peut, choralesGerees } from '../config/permissions.js';
 
 const populate = (q) => q
   .populate('de', 'nom role telephone')
@@ -36,16 +36,21 @@ export const getOne = async (req, res) => {
 export const create = async (req, res) => {
   try {
     const { objet, pourLe, chants, message, a, seance, format, exemplaires } = req.body;
+    const chorale = req.body.chorale === 'Instrumentale' ? 'Instrumentale' : 'Voix';
     if (!chants?.length) return res.status(400).json({ message: 'Choisissez au moins un cantique' });
     const destinataire = await User.findOne({ _id: a, actif: { $ne: false } });
     if (!destinataire || !peut(destinataire, 'demandes.traiter')) {
       return res.status(400).json({ message: 'Le destinataire doit être un gestionnaire des partitions' });
+    }
+    if (destinataire.role === 'partitions' && !choralesGerees(destinataire).includes(chorale)) {
+      return res.status(400).json({ message: `${destinataire.nom} gère les partitions de l'autre chorale` });
     }
 
     const d = await DemandePartition.create({
       objet, pourLe: new Date(`${String(pourLe).slice(0, 10)}T00:00:00.000Z`),
       chants, message, a, seance: seance || undefined, de: req.user.id,
       format: format || 'Indifférent',
+      chorale,
       exemplaires: exemplaires ? Number(exemplaires) : undefined
     });
     const complete = await populate(DemandePartition.findById(d._id));

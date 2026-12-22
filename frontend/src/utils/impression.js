@@ -5,7 +5,7 @@
  * dans un cadre invisible : la fenêtre d'impression du navigateur s'ouvre et l'on choisit
  * « Enregistrer au format PDF » ou une imprimante.
  */
-import { PUPITRES, nomComplet, sectionsDe, estVoix, estInstrumentiste } from '../theme';
+import { nomComplet, sectionsDe, estVoix, estInstrumentiste, groupesAppel } from '../theme';
 
 const echapper = (v) => String(v ?? '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -16,21 +16,11 @@ export const dateLongue = (d) => new Date(d).toLocaleDateString('fr-FR', { weekd
 /* Regroupements                                                       */
 /* ------------------------------------------------------------------ */
 
-const parNom = (a, b) => `${a.nom} ${a.prenom || ''}`.localeCompare(`${b.nom} ${b.prenom || ''}`, 'fr');
-
-/** Choristes rangés par pupitre (Soprano, Alto, Ténor, Basse) puis chorale instrumentale */
-export function grouperParVoix(choristes, section = 'Toute la chorale') {
-  const voix = section !== 'Instrumentale';
-  const groupes = voix
-    ? PUPITRES.map((p) => [p === 'Tenor' ? 'Ténor' : p, choristes.filter((c) => estVoix(c) && c.pupitre === p).sort(parNom)])
-    : [];
-  // En liste complète, un membre des deux chorales figure seulement à son pupitre
-  const instru = choristes.filter((c) => estInstrumentiste(c) && (!voix || !estVoix(c) || !c.pupitre)).sort(parNom);
-  groupes.push(['Chorale instrumentale', instru]);
-  const autres = voix ? choristes.filter((c) => estVoix(c) && !PUPITRES.includes(c.pupitre) && !estInstrumentiste(c)).sort(parNom) : [];
-  if (autres.length) groupes.push(['Sans pupitre', autres]);
-  return groupes.filter(([, l]) => l.length);
-}
+/**
+ * Membres rangés par voix (Soprano, Alto, Ténor, Basse), puis les instrumentistes par instrument
+ * (Violonistes, Flûtistes…). En liste complète, un membre des deux chorales figure à sa voix.
+ */
+export const grouperParVoix = (choristes, section = 'Toute la chorale') => groupesAppel(choristes, section);
 
 export const filtrerSection = (choristes, section) =>
   !section || section === 'Toute la chorale' ? choristes : choristes.filter((c) => sectionsDe(c).includes(section));
@@ -130,7 +120,7 @@ export const COCHE = { html: '<span class="coche">✔</span>' };
 const libelleSection = { 'Toute la chorale': 'Toute la chorale', Voix: 'Chorale voix', Instrumentale: 'Chorale instrumentale' };
 
 /**
- * Feuille de présence groupée par voix.
+ * Feuille de présence groupée par voix (ou par instrument), numérotée de bout en bout.
  * Sans « statuts » : feuille vierge à remplir pendant la séance (cases à cocher).
  * Avec « statuts » ({ idChoriste: 'present' | 'retard' | 'excuse' | 'absent' }) : liste remplie.
  */
@@ -140,7 +130,6 @@ export function imprimerFeuillePresence({ date, type, titre, section = 'Toute la
   const rempli = !!statuts;
   const colonnes = [
     { label: 'Nom' },
-    { label: section === 'Instrumentale' ? 'Instrument' : 'Pupitre / instrument' },
     ...['Présent', 'Retard', 'Excusé', 'Absent'].map((label) => ({ label, classe: 'c' })),
     ...(rempli ? [] : [{ label: 'Observation', classe: 'sign' }])
   ];
@@ -150,9 +139,7 @@ export function imprimerFeuillePresence({ date, type, titre, section = 'Toute la
     const lignes = liste.map((c) => {
       const st = statuts?.[c._id];
       if (st) compte[st]++;
-      const detail = [estVoix(c) && g === 'Chorale instrumentale' ? c.pupitre : null, estInstrumentiste(c) ? c.instrument : null]
-        .filter(Boolean).join(' · ') || (g === 'Chorale instrumentale' ? '' : g);
-      return [nomComplet(c), detail, ...ordre.map((o) => (rempli ? (st === o ? COCHE : '') : CASE)), ...(rempli ? [] : [''])];
+      return [nomComplet(c), ...ordre.map((o) => (rempli ? (st === o ? COCHE : '') : CASE)), ...(rempli ? [] : [''])];
     });
     const presentsGroupe = rempli ? liste.filter((c) => ['present', 'retard'].includes(statuts[c._id])).length : null;
     return { titre: g, detail: rempli ? `${presentsGroupe} / ${liste.length} présents` : `${liste.length} membre${liste.length > 1 ? 's' : ''}`, lignes };
@@ -184,7 +171,17 @@ export function imprimerFeuillePresence({ date, type, titre, section = 'Toute la
 export function texteListe({ titre, sousTitre, groupes, numeroter = true }) {
   const parties = [`*${titre}*`];
   if (sousTitre) parties.push(sousTitre);
-  groupes.forEach(([g, lignes]) => {
+  groupes.forEach(([g, lignes, sousGroupes]) => {
+    // Sous-groupes (voix ou instruments) : numérotation continue d'un groupe à l'autre
+    if (sousGroupes) {
+      const total = sousGroupes.reduce((n, [, l]) => n + l.length, 0);
+      if (!total) return;
+      let n = 0;
+      const bloc = sousGroupes.filter(([, l]) => l.length)
+        .map(([sg, l]) => `_${sg}_\n${l.map((x) => (numeroter ? `${++n}. ${x}` : `• ${x}`)).join('\n')}`).join('\n');
+      parties.push(`*${g}* (${total})\n${bloc}`);
+      return;
+    }
     if (!lignes.length) return;
     const bloc = lignes.map((l, i) => (numeroter ? `${i + 1}. ${l}` : `• ${l}`)).join('\n');
     parties.push(g ? `*${g}* (${lignes.length})\n${bloc}` : bloc);
@@ -198,7 +195,7 @@ export function texteListe({ titre, sousTitre, groupes, numeroter = true }) {
 
 const dateCourte = (d) => (d ? new Date(d).toLocaleDateString('fr-FR') : '');
 
-export const triChoriste = (c) => `${c.nom || ''} ${c.prenom || ''}`;
+export const triChoriste = (c) => `${c.prenom || ''} ${c.nom || ''}`;
 
 export const CHAMPS_CHORISTES = [
   { cle: 'pupitre', label: 'Pupitre', valeur: (c) => (estVoix(c) ? c.pupitre : ''), defaut: true },
@@ -214,7 +211,7 @@ export const CHAMPS_CHORISTES = [
 ];
 
 export const GROUPES_CHORISTES = [
-  { cle: 'voix', label: 'Par voix (pupitres puis instrumentale)', grouper: (l) => grouperParVoix(l) },
+  { cle: 'voix', label: 'Par voix, puis instrumentistes par instrument', grouper: (l) => grouperParVoix(l) },
   {
     cle: 'chorale', label: 'Par chorale',
     grouper: (l) => [['Chorale voix', l.filter(estVoix)], ['Chorale instrumentale', l.filter(estInstrumentiste)]]
@@ -238,22 +235,32 @@ export function lirePresence(p) {
   return { statuts, choristes: [...tous.values()] };
 }
 
-export const dirigeantDe = (p) => p.dirigeant?.nom || (p.dirigeantExterne ? `${p.dirigeantExterne} (invité)` : '');
+/** Dirigeant(s) qui ont conduit la séance, invités compris */
+export const dirigeantsDe = (p) => [
+  ...(p.dirigeants || []).map((d) => d?.nom).filter(Boolean),
+  ...(p.dirigeantsExternes || []).map((n) => `${n} (invité)`)
+];
+export const dirigeantDe = (p) => dirigeantsDe(p).join(', ');
 
-/** Texte d'une liste de présence, par statut puis par voix */
+/**
+ * Texte d'une liste de présence : présents groupés par voix (ou par instrument),
+ * numérotés de bout en bout, sans la voix à côté du nom ; puis excusés et absents.
+ */
 export function textePresence(p) {
   const { statuts, choristes } = lirePresence(p);
-  const libelle = (c) => {
-    const d = [estVoix(c) ? (c.pupitre === 'Tenor' ? 'Ténor' : c.pupitre) : null, estInstrumentiste(c) ? c.instrument : null].filter(Boolean).join(', ');
-    return d ? `${nomComplet(c)} (${d})` : nomComplet(c);
-  };
-  const de = (st) => grouperParVoix(choristes.filter((c) => statuts[c._id] === st), p.section).flatMap(([, l]) => l).map(libelle);
+  const groupesDe = (filtre) => grouperParVoix(choristes.filter(filtre), p.section)
+    .map(([g, l]) => [g, l.map((c) => (statuts[c._id] === 'retard' ? `${nomComplet(c)} (en retard)` : nomComplet(c)))]);
   const presents = choristes.filter((c) => ['present', 'retard'].includes(statuts[c._id])).length;
+  const excuses = choristes.filter((c) => statuts[c._id] === 'excuse').length;
   const absents = choristes.filter((c) => statuts[c._id] === 'absent').length;
   const entete = [dateLongue(p.date), dirigeantDe(p) && `Dirigée par ${dirigeantDe(p)}`].filter(Boolean).join(' · ');
   return texteListe({
     titre: `Présences — ${p.titre || p.type}`,
-    sousTitre: `${entete}\nPrésents : ${presents} · Excusés : ${de('excuse').length} · Absents : ${absents} · Assiduité : ${presents + absents ? Math.round((presents / (presents + absents)) * 100) : 0} %`,
-    groupes: [['Présents', de('present')], ['En retard', de('retard')], ['Excusés', de('excuse')], ['Absents', de('absent')]]
+    sousTitre: `${entete}\nPrésents : ${presents} · Excusés : ${excuses} · Absents : ${absents} · Assiduité : ${presents + absents ? Math.round((presents / (presents + absents)) * 100) : 0} %`,
+    groupes: [
+      ['Présents', null, groupesDe((c) => ['present', 'retard'].includes(statuts[c._id]))],
+      ['Excusés', null, groupesDe((c) => statuts[c._id] === 'excuse')],
+      ['Absents', null, groupesDe((c) => statuts[c._id] === 'absent')]
+    ]
   });
 }

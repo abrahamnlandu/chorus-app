@@ -18,10 +18,7 @@ const Evenements = lazy(() => import('./pages/Evenements'));
 const EvenementForm = lazy(() => import('./pages/EvenementForm'));
 const Statistiques = lazy(() => import('./pages/Statistiques'));
 const Notifications = lazy(() => import('./pages/Notifications'));
-const Cotisations = lazy(() => import('./pages/Cotisations'));
-const Programmes = lazy(() => import('./pages/Programmes'));
-const ProgrammeForm = lazy(() => import('./pages/ProgrammeForm'));
-const ProgrammeDetail = lazy(() => import('./pages/ProgrammeDetail'));
+const Collectes = lazy(() => import('./pages/Collectes'));
 const AudioPage = lazy(() => import('./pages/AudioPage'));
 const Planning = lazy(() => import('./pages/Planning'));
 const Devoirs = lazy(() => import('./pages/Devoirs'));
@@ -70,10 +67,11 @@ export default function App() {
         <Route path="choristes" element={<Acces si="choristes.voir"><Choristes /></Acces>} />
         <Route path="choristes/:id" element={<Acces si="choristes.voir"><ChoristeDetail /></Acces>} />
         <Route path="presences" element={<Acces si="presences.voir"><Presences /></Acces>} />
-        <Route path="presences/nouveau" element={<Acces si="presences.pointer"><PresenceForm /></Acces>} />
+        {/* Liste de présence : aussi pour le membre désigné dans le planning (vérifié par le serveur) */}
+        <Route path="presences/nouveau" element={<PresenceForm />} />
         <Route path="presences/service" element={<Acces si="presences.voir"><AptitudeService /></Acces>} />
-        <Route path="presences/:id/modifier" element={<Acces si="presences.pointer"><PresenceForm /></Acces>} />
-        <Route path="presences/:id" element={<Acces si="presences.voir"><PresenceDetail /></Acces>} />
+        <Route path="presences/:id/modifier" element={<PresenceForm />} />
+        <Route path="presences/:id" element={<PresenceDetail />} />
         <Route path="evenements" element={<Evenements />} />
         <Route path="evenements/nouveau" element={<Acces si="evenements.gerer"><EvenementForm /></Acces>} />
         <Route path="evenements/:id/modifier" element={<Acces si="evenements.gerer"><EvenementForm /></Acces>} />
@@ -85,10 +83,6 @@ export default function App() {
         <Route path="audio" element={<AudioPage />} />
         <Route path="devoirs" element={<Devoirs />} />
         <Route path="devoirs/:id" element={<DevoirDetail />} />
-        <Route path="programmes" element={<Programmes />} />
-        <Route path="programmes/nouveau" element={<Acces si="programmes.gerer"><ProgrammeForm /></Acces>} />
-        <Route path="programmes/:id" element={<ProgrammeDetail />} />
-        <Route path="programmes/:id/modifier" element={<Acces si="programmes.gerer"><ProgrammeForm /></Acces>} />
 
         <Route path="partitions" element={<AccesUn si={['demandes.creer', 'demandes.traiter']}><DemandesPartitions /></AccesUn>} />
         <Route path="partitheque" element={<Acces si="partitions.gerer"><Partitheque /></Acces>} />
@@ -99,7 +93,7 @@ export default function App() {
         <Route path="messages/:userId" element={<Messagerie />} />
         <Route path="cantiques-chantes" element={<CantiquesChantes />} />
 
-        <Route path="cotisations" element={<Acces si="cotisations.voir"><Cotisations /></Acces>} />
+        <Route path="collectes" element={<Acces si="collectes.voir"><Collectes /></Acces>} />
         <Route path="notifications" element={<Acces si="notifications.envoyer"><Notifications /></Acces>} />
         <Route path="statistiques" element={<Acces si="statistiques.voir"><Statistiques /></Acces>} />
         <Route path="utilisateurs" element={<Acces si="utilisateurs.gerer"><Utilisateurs /></Acces>} />

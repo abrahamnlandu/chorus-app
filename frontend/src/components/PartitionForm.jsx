@@ -5,6 +5,9 @@ import { chantService } from '../services/chantService';
 import Modal from './Modal';
 import { FileDrop, ProgressUpload } from './ui';
 import { FORMATS, FORMATS_DETAIL, formatTag, tailleFichier } from '../theme';
+import { useAuth } from '../context/AuthContext';
+import { sectionsPartitions } from '../utils/permissions';
+import { LIBELLE_CHORALE } from '../utils/roles';
 
 const PUPITRES_PARTITION = ['Tous', 'Soprano', 'Alto', 'Tenor', 'Basse', 'Instruments'];
 const LIBRE = 'Partition libre';
@@ -55,8 +58,12 @@ export function PartitionLigne({ p, gestion, onApercu, onModifier, onSupprimer }
  * Ajouter ou modifier une partition : son classement (format, recueil, numéro,
  * emplacement) et, si elle est numérisée, son fichier PDF.
  */
-export default function PartitionForm({ chantId, chantTitre, partition, recueils = [], onClose, onFait }) {
+export default function PartitionForm({ chantId, chantTitre, partition, recueils = [], chorale, onClose, onFait }) {
+  const { user } = useAuth();
+  // Chorales dont l'utilisateur classe les partitions (voix, instrumentale ou les deux)
+  const gerees = sectionsPartitions(user);
   const [f, setF] = useState({
+    chorale: partition?.chorale || (gerees.includes(chorale) ? chorale : gerees[0] || 'Voix'),
     titre: partition?.titre || '',
     format: partition?.format || LIBRE,
     recueil: partition?.recueil?._id || partition?.recueil || '',
@@ -69,7 +76,7 @@ export default function PartitionForm({ chantId, chantTitre, partition, recueils
   });
   const [progres, setProgres] = useState(null);
   const libre = f.format === LIBRE;
-  const recueilsDuFormat = recueils.filter((r) => r.format === f.format && r.actif !== false);
+  const recueilsDuFormat = recueils.filter((r) => r.format === f.format && r.actif !== false && (r.chorale || 'Voix') === f.chorale);
 
   const envoyer = async (e) => {
     e.preventDefault();
@@ -78,7 +85,7 @@ export default function PartitionForm({ chantId, chantTitre, partition, recueils
     }
     const fd = new FormData();
     if (f.fichier) fd.append('file', f.fichier);
-    ['titre', 'format', 'recueil', 'numero', 'emplacement', 'exemplaires', 'pupitre'].forEach((k) => fd.append(k, f[k] ?? ''));
+    ['chorale', 'titre', 'format', 'recueil', 'numero', 'emplacement', 'exemplaires', 'pupitre'].forEach((k) => fd.append(k, f[k] ?? ''));
     if (f.retirerFichier) fd.append('retirerFichier', 'true');
     setProgres(0);
     const suivi = (p) => setProgres(Math.round((p.loaded / (p.total || 1)) * 100));
@@ -96,6 +103,16 @@ export default function PartitionForm({ chantId, chantTitre, partition, recueils
     <Modal title={partition ? 'Modifier la partition' : 'Classer une partition'} onClose={onClose} size="max-w-2xl">
       <form onSubmit={envoyer} className="p-6 space-y-5">
         {chantTitre && <p className="text-sm text-cream-400">Cantique : <span className="text-cream-100 font-semibold">{chantTitre}</span></p>}
+        {gerees.length > 1 && (
+          <div>
+            <label className="label">Partition de la</label>
+            <div className="segmented">
+              {gerees.map((c) => (
+                <button type="button" key={c} onClick={() => setF({ ...f, chorale: c, recueil: '' })} className={`segment ${f.chorale === c ? 'segment-active' : ''}`}>{LIBELLE_CHORALE[c]}</button>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div>
           <label className="label">Format</label>

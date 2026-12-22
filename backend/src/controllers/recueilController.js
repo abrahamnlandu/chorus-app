@@ -13,8 +13,8 @@ export const getAll = async (_, res) => {
   res.json(recueils.map((r) => ({ ...r, partitions: n[String(r._id)] || 0 })));
 };
 
-const champs = ({ nom, format, description, emplacement, actif }) =>
-  Object.fromEntries(Object.entries({ nom, format, description, emplacement, actif }).filter(([, v]) => v !== undefined));
+const champs = ({ nom, format, description, emplacement, actif, chorale }) =>
+  Object.fromEntries(Object.entries({ nom, format, description, emplacement, actif, chorale: chorale === undefined ? undefined : chorale === 'Instrumentale' ? 'Instrumentale' : 'Voix' }).filter(([, v]) => v !== undefined));
 
 export const create = async (req, res) => {
   try {

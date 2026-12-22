@@ -48,7 +48,7 @@ export default function DemandesPartitions() {
   // Ouverture directe du formulaire depuis le planning ou la recherche rapide
   useEffect(() => {
     if (params.get('nouveau') && direction) {
-      setForm({ seance: params.get('seance') || '', date: params.get('date') || '' });
+      setForm({ seance: params.get('seance') || '', date: params.get('date') || '', chorale: params.get('chorale') || 'Voix' });
       setParams({}, { replace: true });
     }
   }, [params, direction, setParams]);
@@ -107,6 +107,7 @@ export default function DemandesPartitions() {
                     <p className="font-semibold text-cream-50 truncate">{d.objet}</p>
                     <p className="text-sm text-cream-400">
                       {gestionnaire ? <>De <span className="text-cream-200">{d.de?.nom}</span></> : <>Pour <span className="text-cream-200">{d.a?.nom}</span></>}
+                      {d.chorale === 'Instrumentale' && <span className="text-sky-300"> · instrumentale</span>}
                       {' · '}{depuis(d.createdAt)}
                     </p>
                   </div>
@@ -153,12 +154,12 @@ function NouvelleDemande({ initial, onClose, onCree }) {
   const [chants, setChants] = useState([]);
   const [q, setQ] = useState('');
   const [envoi, setEnvoi] = useState(false);
-  const [f, setF] = useState({ objet: '', pourLe: initial.date || isoJour(), a: '', chants: [], message: '', seance: initial.seance || '', format: 'Indifférent', exemplaires: '' });
+  const [f, setF] = useState({ objet: '', pourLe: initial.date || isoJour(), a: '', chants: [], message: '', seance: initial.seance || '', format: 'Indifférent', exemplaires: '', chorale: initial.chorale || 'Voix' });
 
   useEffect(() => {
     userService.equipe().then(({ data }) => {
       setEquipe(data);
-      const g = data.filter((u) => u.role === 'partitions');
+      const g = data.filter((u) => u.role === 'partitions' && (u.chorales?.length ? u.chorales : ['Voix']).includes(initial.chorale || 'Voix'));
       if (g.length === 1) setF((x) => ({ ...x, a: g[0]._id }));
     });
     chantService.getAll().then(({ data }) => setChants(data));
@@ -166,12 +167,13 @@ function NouvelleDemande({ initial, onClose, onCree }) {
     if (initial.seance && initial.date) {
       planningService.getAll({ debut: initial.date, fin: initial.date }).then(({ data }) => {
         const s = data.find((x) => x._id === initial.seance);
-        if (s) setF((x) => ({ ...x, objet: `${s.titre || s.type} du ${formatDate(s.date)}`, chants: s.chants?.map((c) => c._id) || x.chants }));
+        if (s) setF((x) => ({ ...x, objet: `${s.titre || s.type} du ${formatDate(s.date)}`, chants: s.chants?.map((c) => c._id) || x.chants, chorale: s.section === 'Instrumentale' ? 'Instrumentale' : x.chorale }));
       });
     }
   }, [initial.seance, initial.date]);
 
-  const gestionnaires = equipe.filter((u) => u.role === 'partitions');
+  // Le gestionnaire des partitions de la chorale concernée (voix ou instrumentale)
+  const gestionnaires = equipe.filter((u) => u.role === 'partitions' && (u.chorales?.length ? u.chorales : ['Voix']).includes(f.chorale));
   const visibles = chants.filter((c) => `${c.numero || ''} ${c.titre}`.toLowerCase().includes(q.toLowerCase()));
   const basculer = (id) => setF({ ...f, chants: f.chants.includes(id) ? f.chants.filter((x) => x !== id) : [...f.chants, id] });
 
@@ -204,9 +206,17 @@ function NouvelleDemande({ initial, onClose, onCree }) {
           </div>
         </div>
         <div>
+          <label className="label">Pour la</label>
+          <div className="segmented">
+            {[['Voix', 'Chorale voix'], ['Instrumentale', 'Chorale instrumentale']].map(([v, l]) => (
+              <button type="button" key={v} onClick={() => setF({ ...f, chorale: v, a: '' })} className={`segment ${f.chorale === v ? 'segment-active' : ''}`}>{l}</button>
+            ))}
+          </div>
+        </div>
+        <div>
           <label className="label">Destinataire *</label>
           <select className="input" required value={f.a} onChange={(e) => setF({ ...f, a: e.target.value })}>
-            <option value="">— Choisir —</option>
+            <option value="">{gestionnaires.length ? '— Choisir —' : '— Aucun gestionnaire pour cette chorale —'}</option>
             {gestionnaires.map((u) => <option key={u._id} value={u._id}>{u.nom}</option>)}
           </select>
         </div>
