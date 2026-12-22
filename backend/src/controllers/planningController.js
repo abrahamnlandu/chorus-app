@@ -13,11 +13,11 @@ import { ferieDu } from '../config/joursFeries.js';
  * Semaines types (0 = dimanche … 6 = samedi).
  *
  * Chorale voix
- *  - Mardi    : répétition
- *  - Mercredi : culte, la chorale preste à partir de 15 h
- *  - Jeudi    : culte
+ *  - Mardi    : répétition de 15 h 30 à 17 h 30
+ *  - Mercredi : culte, prestation de 15 h 45 à 16 h 00
+ *  - Jeudi    : culte, prestation de 15 h 45 à 16 h 00
  *  - Samedi   : répétition
- *  - Dimanche : culte puis répétition après le culte
+ *  - Dimanche : culte (prestation de 8 h 20 à 8 h 45), puis répétition de 13 h 00 à 15 h 00
  * Chorale instrumentale
  *  - Samedi   : répétition de 14 h à 15 h 30
  *  - Dimanche : répétition après le culte, de 13 h à 15 h
@@ -26,12 +26,12 @@ import { ferieDu } from '../config/joursFeries.js';
  */
 export const SEMAINES_TYPES = {
   Voix: [
-    { jour: 2, type: 'Répétition', heure: '', titre: 'Répétition du mardi' },
-    { jour: 3, type: 'Culte', heure: '15:00', titre: 'Culte du mercredi' },
-    { jour: 4, type: 'Culte', heure: '', titre: 'Culte du jeudi' },
+    { jour: 2, type: 'Répétition', heure: '15:30 – 17:30', titre: 'Répétition du mardi' },
+    { jour: 3, type: 'Culte', heure: '15:45 – 16:00', titre: 'Culte du mercredi' },
+    { jour: 4, type: 'Culte', heure: '15:45 – 16:00', titre: 'Culte du jeudi' },
     { jour: 6, type: 'Répétition', heure: '', titre: 'Répétition du samedi' },
-    { jour: 0, type: 'Culte', heure: '', titre: 'Culte du dimanche' },
-    { jour: 0, type: 'Répétition', heure: 'Après le culte', titre: 'Répétition après le culte' }
+    { jour: 0, type: 'Culte', heure: '08:20 – 08:45', titre: 'Culte du dimanche' },
+    { jour: 0, type: 'Répétition', heure: '13:00 – 15:00', titre: 'Répétition du dimanche' }
   ],
   Instrumentale: [
     { jour: 6, type: 'Répétition', heure: '14:00 – 15:30', titre: 'Répétition instrumentale du samedi' },
@@ -125,7 +125,7 @@ export const generer = async (req, res) => {
         { date, type: slot.type, section: chorale },
         {
           $setOnInsert: ferie
-            ? { heure: 'Matin', titre: `${slot.titre} — ${ferie}`, ferie, statut: 'À affecter' }
+            ? { heure: slot.jour === 0 ? slot.heure : 'Matin', titre: `${slot.titre} — ${ferie}`, ferie, statut: 'À affecter' }
             : { heure: slot.heure, titre: slot.titre, statut: 'À affecter' }
         },
         { upsert: true }

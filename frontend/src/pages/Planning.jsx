@@ -24,15 +24,15 @@ const A_REMPLACER = ['Remplaçant à désigner', 'À affecter'];
 /** Semaines types affichées dans la colonne latérale (voir backend/src/controllers/planningController.js) */
 const SEMAINE_TYPE = {
   Voix: [
-    ['Mardi', 'Répétition'],
-    ['Mercredi', 'Culte, à partir de 15 h'],
-    ['Jeudi', 'Culte'],
-    ['Samedi', 'Répétition'],
-    ['Dimanche', 'Culte, puis répétition après le culte']
+    ['Mardi', 'Répétition de 15h30 à 17h30'],
+    ['Mercredi', 'Culte : prestation de 15h45 à 16h00'],
+    ['Jeudi', 'Culte : prestation de 15h45 à 16h00'],
+    ['Samedi', 'Répétition de 15h00 à 17h30'],
+    ['Dimanche', 'Culte : prestation de 08h 20 à 08h45, puis répétition de 13 h 00 à 15 h 00']
   ],
   Instrumentale: [
-    ['Samedi', 'Répétition de 14 h 00 à 15 h 30'],
-    ['Dimanche', 'Répétition après le culte, en général de 13 h 00 à 15 h 00']
+    ['Samedi', 'Répétition de 14h00 à 15h30'],
+    ['Dimanche', 'Répétition après le culte, en général de 13h00 à 15h00']
   ]
 };
 

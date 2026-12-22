@@ -14,7 +14,7 @@ const seanceSchema = new mongoose.Schema({
   date: { type: Date, required: true },
   type: { type: String, enum: ['Répétition', 'Culte'], required: true },
   section: { type: String, enum: ['Toute la chorale', 'Voix', 'Instrumentale'], default: 'Toute la chorale' },
-  heure: String,                // « 15:00 » ou libellé (« Après le culte »)
+  heure: String,                // « 15:30 – 17:30 » ou libellé (« Matin »)
   titre: String,
   instrumentalePreste: { type: Boolean, default: false }, // dimanche : la chorale instrumentale preste
   dirigeant: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },            // dirigeant principal

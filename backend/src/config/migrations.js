@@ -119,5 +119,26 @@ export async function migrer() {
     if (r.modifiedCount) bilan.push(`${r.modifiedCount} instrumentiste(s) : instrument « Guitare »`);
   });
 
+  // 13. Horaires de la chorale voix : séances à venir créées avec les anciens horaires types
+  await uneFois('horaires-voix-v2', async () => {
+    const debut = new Date(); debut.setUTCHours(0, 0, 0, 0);
+    const horaires = [
+      ['Répétition du mardi', [''], '15:30 – 17:30'],
+      ['Culte du mercredi', ['', '15:00'], '15:45 – 16:00'],
+      ['Culte du jeudi', [''], '15:45 – 16:00'],
+      ['Culte du dimanche', [''], '08:20 – 08:45'],
+      ['Répétition après le culte', ['', 'Après le culte'], '13:00 – 15:00']
+    ];
+    let n = 0;
+    for (const [titre, anciennes, heure] of horaires) {
+      const r = await seances.updateMany(
+        { section: 'Voix', titre, heure: { $in: [...anciennes, null] }, date: { $gte: debut } },
+        { $set: { heure, ...(titre === 'Répétition après le culte' && { titre: 'Répétition du dimanche' }) } }
+      );
+      n += r.modifiedCount;
+    }
+    if (n) bilan.push(`${n} séance(s) à venir : horaires de la chorale voix mis à jour`);
+  });
+
   if (bilan.length) console.log(`🔧 Mise à niveau des données :\n  - ${bilan.join('\n  - ')}`);
 }

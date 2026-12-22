@@ -134,8 +134,8 @@ export default function Layout() {
         </nav>
 
         <div className="p-4 border-t border-navy-700/60 text-[11px] text-navy-400 leading-relaxed">
-          Répétitions : mardi, samedi et dimanche après le culte.<br />
-          Cultes : mercredi (15 h), jeudi et dimanche.
+          Répétitions : mardi 15h30, samedi 15h00, dimanche 13h.<br />
+          Cultes : mercredi et jeudi 15h45, dimanche 08h20.
         </div>
       </aside>
 
