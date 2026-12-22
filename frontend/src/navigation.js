@@ -1,5 +1,5 @@
 import {
-  Home, Users, ClipboardCheck, Music, Calendar, BarChart3, Bell, Wallet, FileText,
+  Home, Users, ClipboardCheck, Music, Calendar, BarChart3, Bell, HeartHandshake,
   Headphones, CalendarRange, GraduationCap, FileMusic, MessagesSquare, ShieldCheck, Library, UserCog,
   MessageCircle, Mail, ListMusic
 } from 'lucide-react';
@@ -28,26 +28,26 @@ export const NAVIGATION = [
       { to: '/choristes', label: 'Choristes', icon: Users, voir: si('choristes.voir'), description: 'Membres de la chorale voix et instrumentale' },
       { to: '/presences', label: 'Présences', icon: ClipboardCheck, voir: si('presences.voir'), description: 'Listes de présence et aptitude au service',
         badge: (a) => a?.pointagesConfies },
-      { to: '/evenements', label: 'Événements', icon: Calendar, voir: tous, description: 'Concerts, sorties et dates particulières' }
+      { to: '/evenements', label: 'Événements', icon: Calendar, voir: tous, description: 'Concerts, sorties et dates particulières' },
+      { to: '/collectes', label: "Collectes d'entraide", icon: HeartHandshake, voir: si('collectes.voir'), description: 'Soutien à un membre dans le besoin, à la demande des dirigeants' }
     ]
   },
   {
     titre: 'Musique',
     items: [
       { to: '/chants', label: 'Répertoire', icon: Music, voir: tous, description: 'Cantiques, paroles et partitions' },
-      { to: '/cantiques-chantes', label: 'Cantiques chantés', icon: ListMusic, voir: tous, description: 'Ce qui a été chanté à chaque répétition et culte, et qui a dirigé',
+      { to: '/cantiques-chantes', label: 'Cantiques chantés et joués', icon: ListMusic, voir: tous, description: 'Cantiques chantés (voix) et joués (instrumentale) à chaque séance, et qui a dirigé',
         badge: (a) => a?.comptesRendusAPublier, badgeTon: 'rose' },
-      { to: '/partitheque', label: 'Classement des partitions', icon: Library, voir: si('partitions.gerer'), description: 'Format Haïti, recueils et partitions libres' },
+      { to: '/partitheque', label: 'Classement des partitions', icon: Library, voir: si('partitions.gerer'), description: 'Recueils Hymne, recueils agrafés, fardes étuis et partitions libres' },
       { to: '/audio', label: 'Bibliothèque audio', icon: Headphones, voir: tous, description: 'Enregistrements de la chorale' },
       { to: '/devoirs', label: 'Devoirs', icon: GraduationCap, voir: tous, description: 'Consignes, audios rendus et corrections',
-        badge: (a) => a?.aCorriger ?? a?.devoirsARendre },
-      { to: '/programmes', label: 'Programmes de culte', icon: FileText, voir: tous, description: 'Déroulement des cultes' }
+        badge: (a) => a?.aCorriger ?? a?.devoirsARendre }
     ]
   },
   {
     titre: 'Échanges',
     items: [
-      { to: '/discussion', label: 'Discussion de la chorale', icon: MessageCircle, voir: tous, description: 'Espace commun de tous les membres',
+      { to: '/discussion', label: 'Discussions', icon: MessageCircle, voir: tous, description: 'Discussion générale, chorale voix et chorale instrumentale',
         badge: (a) => a?.nouveauxMessagesChorale },
       { to: '/messages', label: 'Messages privés', icon: Mail, voir: tous, description: 'Écrire au dirigeant responsable ou au dirigeant de la séance',
         badge: (a) => a?.messagesPrivesNonLus, badgeTon: 'rose' }
@@ -67,7 +67,6 @@ export const NAVIGATION = [
   {
     titre: 'Administration',
     items: [
-      { to: '/cotisations', label: 'Cotisations', icon: Wallet, voir: si('cotisations.voir'), description: 'Cotisations en francs congolais et en dollars' },
       { to: '/notifications', label: 'Notifications', icon: Bell, voir: si('notifications.envoyer'), description: 'Messages envoyés aux choristes' },
       { to: '/statistiques', label: 'Statistiques', icon: BarChart3, voir: si('statistiques.voir'), description: 'Participation et assiduité' },
       { to: '/utilisateurs', label: 'Utilisateurs', icon: ShieldCheck, voir: si('utilisateurs.gerer'), description: 'Comptes, rôles et accès' }

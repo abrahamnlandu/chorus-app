@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Bell, Send, Plus, Trash2, Check } from 'lucide-react';
 import { notificationService } from '../services/notificationService';
 import { choristeService } from '../services/choristeService';
-import { typeTag } from '../theme';
+import { typeTag, nomComplet } from '../theme';
 import toast from 'react-hot-toast';
 
 export default function Notifications() {
@@ -158,7 +158,7 @@ export default function Notifications() {
                         onChange={() => toggleDest(c._id)}
                         className="rounded"
                       />
-                      <span className="text-sm">{c.genre} {c.nom}</span>
+                      <span className="text-sm">{nomComplet(c)}</span>
                       {c.email && <span className="text-xs text-navy-400">({c.email})</span>}
                       {!c.email && <span className="text-xs text-rose-300">(sans email)</span>}
                     </label>

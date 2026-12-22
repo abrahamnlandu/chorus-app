@@ -7,9 +7,10 @@ import { presenceService } from '../services/presenceService';
 import { useAuth } from '../context/AuthContext';
 import { peut } from '../utils/roles';
 import Loader from '../components/Loader';
-import { pupitreTag, typeTag, initiale } from '../theme';
+import { typeTag, initiale, nomComplet, groupesAppel } from '../theme';
 
-function Section({ title, list, icon: Icon, tile, accent, retards }) {
+function Section({ title, list, icon: Icon, tile, accent, retards, section }) {
+  let n = 0;
   return (
     <div className="card">
       <div className="flex items-center gap-3 mb-4">
@@ -20,15 +21,22 @@ function Section({ title, list, icon: Icon, tile, accent, retards }) {
       {list.length === 0 ? (
         <p className="text-sm text-cream-400">Aucun</p>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-          {list.map((c) => (
-            <div key={c._id} className="surface flex items-center gap-3 p-2.5">
-              <div className="avatar w-8 h-8 text-sm">{initiale(c.nom)}</div>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-cream-50 truncate">{c.genre} {c.nom}{c.prenom ? ` ${c.prenom}` : ''}</p>
-                {retards?.has(c._id) && <p className="text-xs text-coral-300 flex items-center gap-1"><Clock size={11} /> Arrivé en retard</p>}
+        <div className="space-y-5">
+          {groupesAppel(list, section).map(([g, membres]) => (
+            <div key={g}>
+              <p className="text-xs font-semibold uppercase tracking-wider text-cream-400 mb-2">{g} <span className="text-navy-400">· {membres.length}</span></p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                {membres.map((c) => (
+                  <div key={c._id} className="surface flex items-center gap-3 p-2.5">
+                    <span className="w-6 text-right text-xs text-cream-400 tabular-nums">{++n}.</span>
+                    <div className="avatar w-8 h-8 text-sm">{initiale(c.prenom || c.nom)}</div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-cream-50 truncate">{nomComplet(c)}</p>
+                      {retards?.has(c._id) && <p className="text-xs text-coral-300 flex items-center gap-1"><Clock size={11} /> Arrivé en retard</p>}
+                    </div>
+                  </div>
+                ))}
               </div>
-              {c.pupitre && <span className={pupitreTag[c.pupitre]}>{c.pupitre}</span>}
             </div>
           ))}
         </div>
@@ -71,7 +79,7 @@ export default function PresenceDetail() {
         <div className="flex flex-wrap gap-2 justify-end">
           <button onClick={() => setTexte(textePresence(p))} className="btn-secondary btn-sm"><FileText size={14} /> Texte</button>
           <button onClick={imprimerListe} className="btn-secondary btn-sm"><Printer size={14} /> Imprimer / PDF</button>
-          {peut(user, 'presences.pointer') && (
+          {(peut(user, 'presences.pointer') || p.createdBy?._id === (user?._id || user?.id)) && (
             <Link to={`/presences/${p._id}/modifier`} className="btn-secondary btn-sm"><Pencil size={14} /> Modifier</Link>
           )}
         </div>
@@ -97,7 +105,7 @@ export default function PresenceDetail() {
           <div className="surface p-3 flex items-center gap-3">
             <Mic2 size={18} className="text-coral-300 shrink-0" />
             <div>
-              <dt className="text-xs text-cream-400">{p.type === 'Culte' ? 'Service dirigé par' : 'Répétition conduite par'}</dt>
+              <dt className="text-xs text-cream-400">{p.type === 'Culte' ? 'Service dirigé par' : 'Répétition conduite par'}{(p.dirigeants?.length || 0) + (p.dirigeantsExternes?.length || 0) > 1 ? ' (plusieurs dirigeants)' : ''}</dt>
               <dd className="font-semibold text-cream-50">{dirigePar || <span className="text-cream-400 font-normal">Non précisé</span>}</dd>
             </div>
           </div>
@@ -119,9 +127,9 @@ export default function PresenceDetail() {
       </div>
 
       <Section title={retards.size ? `Présents (dont ${retards.size} en retard)` : 'Présents'} list={p.choristesPresents}
-        icon={Check} tile="tile-sage" accent="text-sage-300" retards={retards} />
-      <Section title="Absents" list={p.choristesAbsents} icon={X} tile="tile-coral" accent="text-rose-300" />
-      <Section title="Excusés" list={p.choristesExcuses} icon={AlertCircle} tile="tile-gold" accent="text-gold-300" />
+        icon={Check} tile="tile-sage" accent="text-sage-300" retards={retards} section={p.section} />
+      <Section title="Absents" list={p.choristesAbsents} icon={X} tile="tile-coral" accent="text-rose-300" section={p.section} />
+      <Section title="Excusés" list={p.choristesExcuses} icon={AlertCircle} tile="tile-gold" accent="text-gold-300" section={p.section} />
 
       {texte && <PartageTexte titre={`Présences — ${p.titre || p.type}`} texte={texte} onClose={() => setTexte(null)} />}
     </div>

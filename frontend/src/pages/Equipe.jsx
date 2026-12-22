@@ -9,13 +9,13 @@ import { useAuth } from '../context/AuthContext';
 import { PageHeader } from '../components/ui';
 import Loader from '../components/Loader';
 import { initiale, formatDate, isoJour, nomComplet } from '../theme';
-import { ROLE_LABELS } from '../utils/roles';
+import { ROLE_LABELS, DELEGATION_LABELS, DELEGATIONS_MEMBRE, peut } from '../utils/roles';
 
 const PERIODES = [[14, '2 semaines'], [28, '4 semaines'], [56, '8 semaines']];
 
 // Nom affiché d'un dirigeant : celui de sa fiche choriste si elle est liée (« Frère … »)
 const nomDirigeant = (l) => (l.dirigeant.choristeId ? nomComplet(l.dirigeant.choristeId) : l.dirigeant.nom);
-const triDirigeant = (l) => (l.dirigeant.choristeId ? `${l.dirigeant.choristeId.nom} ${l.dirigeant.choristeId.prenom || ''}` : l.dirigeant.nom);
+const triDirigeant = (l) => (l.dirigeant.choristeId ? `${l.dirigeant.choristeId.prenom || ''} ${l.dirigeant.choristeId.nom}` : l.dirigeant.nom);
 
 /** Espace du dirigeant responsable : suivi des dirigeants et délégations */
 export default function Equipe() {
@@ -34,18 +34,22 @@ export default function Equipe() {
   }, [jours]);
   useEffect(() => { userService.membres().then(({ data }) => setMembres(data)).catch(() => setMembres([])); }, []);
 
-  const deleguer = async (u, actif) => {
-    const delegations = actif ? [...new Set([...(u.delegations || []), 'presences'])] : (u.delegations || []).filter((d) => d !== 'presences');
+  /** Confie ou retire une tâche : pointage voix, pointage instrumental, planning instrumental */
+  const deleguer = async (u, tache, actif) => {
+    const delegations = actif ? [...new Set([...(u.delegations || []), tache])] : (u.delegations || []).filter((d) => d !== tache);
     try {
       await userService.delegations(u._id, delegations);
-      setMembres((l) => l.map((x) => (x._id === u._id ? { ...x, delegations } : x)));
-      toast.success(actif ? `${u.nom} peut désormais faire la liste de présence` : `${u.nom} ne fait plus la liste de présence`);
+      const maj = (x) => (x._id === u._id ? { ...x, delegations } : x);
+      setMembres((l) => l && l.map(maj));
+      setCharge((c) => c && { ...c, lignes: c.lignes.map((l) => ({ ...l, dirigeant: maj(l.dirigeant) })) });
+      toast.success(`${u.nom} : « ${DELEGATION_LABELS[tache]} » ${actif ? 'confié' : 'retiré'}`);
     } catch (err) { toast.error(err.response?.data?.message || 'Action impossible'); }
   };
+  const organise = peut(user, 'planning.organiser');
 
-  const delegues = (membres || []).filter((u) => (u.delegations || []).includes('presences'));
+  const delegues = (membres || []).filter((u) => (u.delegations || []).some((d) => DELEGATIONS_MEMBRE.includes(d)));
   const candidats = useMemo(() => (membres || [])
-    .filter((u) => !(u.delegations || []).includes('presences'))
+    .filter((u) => DELEGATIONS_MEMBRE.some((d) => !(u.delegations || []).includes(d)))
     .filter((u) => !q || `${u.nom} ${u.choristeId ? nomComplet(u.choristeId) : ''}`.toLowerCase().includes(q.toLowerCase()))
     .sort((a, b) => Number(b.role === 'partitions') - Number(a.role === 'partitions') || a.nom.localeCompare(b.nom)), [membres, q]);
 
@@ -101,11 +105,12 @@ export default function Equipe() {
                   <th className="text-center">Se propose</th>
                   <th className="text-center" title="Séances réellement dirigées, d'après les listes de présence des 30 derniers jours">Conduites (30 j)</th>
                   <th>Prochaine séance</th>
+                  {organise && <th title="Le dirigeant organise le planning de la chorale instrumentale">Planning instrumental</th>}
                 </tr>
               </thead>
               <tbody>
                 {charge.lignes.length === 0 && (
-                  <tr><td colSpan="8" className="text-center text-cream-400 py-8">Aucun compte dirigeant. L'administrateur les crée depuis la page Utilisateurs.</td></tr>
+                  <tr><td colSpan="9" className="text-center text-cream-400 py-8">Aucun compte dirigeant. L'administrateur les crée depuis la page Utilisateurs.</td></tr>
                 )}
                 {charge.lignes.map((l) => (
                   <tr key={l.dirigeant._id}>
@@ -130,6 +135,17 @@ export default function Equipe() {
                     <td className="text-cream-300 text-sm whitespace-nowrap">
                       {l.prochaine ? <span className="capitalize">{formatDate(l.prochaine.date, { weekday: 'short', day: 'numeric', month: 'short' })} · {l.prochaine.titre || l.prochaine.type}</span> : <span className="text-navy-400">—</span>}
                     </td>
+                    {organise && (
+                      <td>
+                        {l.dirigeant.role === 'dirigeant' || l.dirigeant.role === 'chef' ? (
+                          <label className="inline-flex items-center gap-2 text-sm text-cream-300 cursor-pointer">
+                            <input type="checkbox" checked={(l.dirigeant.delegations || []).includes('planning-instru')}
+                              onChange={(e) => deleguer(l.dirigeant, 'planning-instru', e.target.checked)} />
+                            Responsable
+                          </label>
+                        ) : <span className="text-navy-400 text-xs">{l.dirigeant.role === 'responsable' ? 'd\'office' : '—'}</span>}
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -145,7 +161,7 @@ export default function Equipe() {
             <div className="tile-coral w-9 h-9"><ClipboardCheck size={16} /></div>
             <h2 className="section-title">Liste de présence confiée à</h2>
           </div>
-          <p className="text-sm text-cream-400 mb-5">Les dirigeants font la liste de présence. Vous pouvez aussi la confier au gestionnaire des partitions ou à un choriste de confiance.</p>
+          <p className="text-sm text-cream-400 mb-5">Les dirigeants font la liste de présence. Vous pouvez aussi la confier au gestionnaire des partitions ou à un membre de confiance : pour la chorale voix, pour la chorale instrumentale, ou les deux. Le dirigeant d'une séance peut aussi désigner qui la pointe, depuis le planning.</p>
           {membres === null ? <Loader /> : delegues.length === 0 ? (
             <p className="text-sm text-cream-400 surface p-4">Personne pour le moment. Choisissez un membre dans la liste ci-contre.</p>
           ) : (
@@ -155,9 +171,13 @@ export default function Equipe() {
                   <div className="avatar w-8 h-8 text-xs">{initiale(u.nom)}</div>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-semibold text-cream-50 truncate">{u.nom}</p>
-                    <p className="text-xs text-cream-400">{ROLE_LABELS[u.role]}{u.choristeId?.pupitre ? ` · ${u.choristeId.pupitre}` : ''}</p>
+                    <p className="text-xs text-cream-400">{ROLE_LABELS[u.role]}{u.choristeId?.pupitre ? ` · ${u.choristeId.pupitre}` : ''}{u.choristeId?.instrument ? ` · ${u.choristeId.instrument}` : ''}</p>
+                    <div className="flex flex-wrap gap-1 mt-1">
+                      {DELEGATIONS_MEMBRE.filter((d) => (u.delegations || []).includes(d)).map((d) => (
+                        <button key={d} onClick={() => deleguer(u, d, false)} className="tag-coral" title="Retirer cette tâche">{DELEGATION_LABELS[d]} ✕</button>
+                      ))}
+                    </div>
                   </div>
-                  <button onClick={() => deleguer(u, false)} className="btn-ghost btn-sm">Retirer</button>
                 </li>
               ))}
             </ul>
@@ -184,9 +204,13 @@ export default function Equipe() {
                   <div className="avatar w-8 h-8 text-xs">{initiale(u.nom)}</div>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm text-cream-100 truncate">{u.nom}</p>
-                    <p className="text-xs text-cream-400">{ROLE_LABELS[u.role]}{u.choristeId?.pupitre ? ` · ${u.choristeId.pupitre}` : ''}</p>
+                    <p className="text-xs text-cream-400">{ROLE_LABELS[u.role]}{u.choristeId?.pupitre ? ` · ${u.choristeId.pupitre}` : ''}{u.choristeId?.instrument ? ` · ${u.choristeId.instrument}` : ''}</p>
                   </div>
-                  <button onClick={() => deleguer(u, true)} className="btn-secondary btn-sm"><UserCheck size={14} /> Confier</button>
+                  {DELEGATIONS_MEMBRE.filter((d) => !(u.delegations || []).includes(d)).map((d) => (
+                    <button key={d} onClick={() => deleguer(u, d, true)} className="btn-secondary btn-sm" title={DELEGATION_LABELS[d]}>
+                      <UserCheck size={14} /> {d === 'presences' ? 'Voix' : 'Instru.'}
+                    </button>
+                  ))}
                 </li>
               ))}
             </ul>

@@ -3,7 +3,7 @@ const multipart = (onUploadProgress) => ({ headers: { 'Content-Type': 'multipart
 export const chantService = {
   getAll: (params) => api.get('/chants', { params }),
   getOne: (id) => api.get(`/chants/${id}`),
-  classement: () => api.get('/chants/classement'),
+  classement: (params) => api.get('/chants/classement', { params }),
   create: (data) => api.post('/chants', data),
   update: (id, data) => api.put(`/chants/${id}`, data),
   remove: (id) => api.delete(`/chants/${id}`),

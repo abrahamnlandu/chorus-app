@@ -8,13 +8,23 @@ import { useAuth } from '../context/AuthContext';
 import { useActivite } from '../context/ActiviteContext';
 import { PageHeader } from '../components/ui';
 import { initiale } from '../theme';
-import { roleLabel, peut, estDirigeant } from '../utils/roles';
+import { roleLabel, peut, estDirigeant, choralesDeUser } from '../utils/roles';
+
+/** Trois discussions : générale, chorale voix, chorale instrumentale (selon les chorales du membre) */
+const CANAUX = [
+  { cle: 'general', label: 'Générale', chorale: null, sousTitre: 'Les deux chorales ensemble : annonces, encouragements, questions.', placeholder: 'Écrire aux deux chorales…' },
+  { cle: 'voix', label: 'Chorale voix', chorale: 'Voix', sousTitre: 'Entre chanteurs : répétitions, voix, cantiques chantés.', placeholder: 'Écrire à la chorale voix…' },
+  { cle: 'instrumentale', label: 'Chorale instrumentale', chorale: 'Instrumentale', sousTitre: 'Entre instrumentistes : répétitions, morceaux, cantiques joués.', placeholder: 'Écrire à la chorale instrumentale…' }
+];
 
 export default function ChatChorale() {
   const { user } = useAuth();
   const { marquerChoraleVue } = useActivite();
   const moi = user?._id || user?.id;
   const moderateur = peut(user, 'chorale.moderer');
+  const canaux = CANAUX.filter((c) => !c.chorale || choralesDeUser(user).includes(c.chorale));
+  const [canal, setCanal] = useState('general');
+  const courant = canaux.find((c) => c.cle === canal) || canaux[0];
   const [messages, setMessages] = useState(null);
   const [texte, setTexte] = useState('');
   const [envoi, setEnvoi] = useState(false);
@@ -24,14 +34,16 @@ export default function ChatChorale() {
   // Chargement puis nouveaux messages toutes les 10 secondes
   useEffect(() => {
     let actif = true;
-    choraleService.getAll().then(({ data }) => {
+    setMessages(null);
+    dernier.current = null;
+    choraleService.getAll(canal).then(({ data }) => {
       if (!actif) return;
       setMessages(data);
       dernier.current = data.at(-1)?.createdAt;
       marquerChoraleVue();
     }).catch(() => setMessages([]));
     const t = setInterval(() => {
-      choraleService.getAll(dernier.current ? { apres: dernier.current } : {}).then(({ data }) => {
+      choraleService.getAll(canal, dernier.current ? { apres: dernier.current } : {}).then(({ data }) => {
         if (!actif || !data.length) return;
         setMessages((m) => [...(m || []), ...data.filter((x) => !(m || []).some((y) => y._id === x._id))]);
         dernier.current = data.at(-1).createdAt;
@@ -39,7 +51,7 @@ export default function ChatChorale() {
       }).catch(() => {});
     }, 10000);
     return () => { actif = false; clearInterval(t); };
-  }, [marquerChoraleVue]);
+  }, [marquerChoraleVue, canal]);
 
   useEffect(() => { finRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [messages?.length]);
 
@@ -48,7 +60,7 @@ export default function ChatChorale() {
     if (!t || envoi) return;
     setEnvoi(true);
     try {
-      const { data } = await choraleService.create({ texte: t });
+      const { data } = await choraleService.create(canal, { texte: t });
       setMessages((m) => [...(m || []), data]);
       dernier.current = data.createdAt;
       setTexte('');
@@ -60,7 +72,7 @@ export default function ChatChorale() {
   const supprimer = async (m) => {
     const sienne = m.auteur?._id === moi;
     if (!confirm(sienne ? 'Supprimer votre message ?' : `Retirer le message de ${m.auteur?.nom} ?`)) return;
-    try { await choraleService.remove(m._id); setMessages((l) => l.filter((x) => x._id !== m._id)); }
+    try { await choraleService.remove(canal, m._id); setMessages((l) => l.filter((x) => x._id !== m._id)); }
     catch (err) { toast.error(err.response?.data?.message || 'Suppression impossible'); }
   };
 
@@ -70,13 +82,21 @@ export default function ChatChorale() {
     <div className="space-y-8">
       <PageHeader
         eyebrow="Échanges"
-        title="Discussion de la chorale"
-        subtitle="L'espace commun de tous les membres : annonces, encouragements, questions sur les répétitions. Restons bienveillants."
+        title="Discussions"
+        subtitle={`${courant.sousTitre} Restons bienveillants.`}
       >
         <Link to="/messages" className="btn-secondary"><Lock size={16} /> Écrire en privé à un dirigeant</Link>
       </PageHeader>
 
-      <div className="card p-0 flex flex-col h-[calc(100vh-260px)] min-h-[480px]">
+      {canaux.length > 1 && (
+        <div className="segmented">
+          {canaux.map((c) => (
+            <button key={c.cle} onClick={() => setCanal(c.cle)} className={`segment ${canal === c.cle ? 'segment-active' : ''}`}>{c.label}</button>
+          ))}
+        </div>
+      )}
+
+      <div className="card p-0 flex flex-col h-[calc(100vh-300px)] min-h-[480px]">
         <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-6 space-y-3">
           {messages !== null && messages.length === 0 && (
             <div className="h-full flex flex-col items-center justify-center text-center text-cream-400">
@@ -106,7 +126,7 @@ export default function ChatChorale() {
                       <div className="min-w-0">
                         <p className="whitespace-pre-line break-words">{m.texte}</p>
                         <p className="text-[10px] text-cream-400 mt-1.5">
-                          Publié par {m.auteur?.nom} · {heure(m.createdAt)} · <Link to="/cantiques-chantes" className="hover:text-coral-300 underline">voir les cantiques chantés</Link>
+                          Publié par {m.auteur?.nom} · {heure(m.createdAt)} · <Link to="/cantiques-chantes" className="hover:text-coral-300 underline">{canal === 'instrumentale' ? 'voir les cantiques joués' : 'voir les cantiques'}</Link>
                         </p>
                       </div>
                       {moderateur && <button onClick={() => supprimer(m)} className="opacity-0 group-hover:opacity-100 icon-btn-danger p-1" title="Retirer"><Trash2 size={13} /></button>}
@@ -138,7 +158,7 @@ export default function ChatChorale() {
           })}
           <div ref={finRef} />
         </div>
-        <ZoneSaisie valeur={texte} onChange={setTexte} onEnvoyer={envoyer} envoi={envoi} placeholder="Écrire à toute la chorale…" />
+        <ZoneSaisie valeur={texte} onChange={setTexte} onEnvoyer={envoyer} envoi={envoi} placeholder={courant.placeholder} />
       </div>
     </div>
   );

@@ -144,7 +144,7 @@ export default function ChoristeForm({ choriste, onClose, onSaved }) {
             </div>
             <div>
               <label className="label">Instrument</label>
-              <input className="input" list="instruments" value={form.instrument} onChange={set('instrument')} placeholder={instrumentale ? 'Ex. Clavier' : 'Facultatif'} />
+              <input className="input" list="instruments" value={form.instrument} onChange={set('instrument')} placeholder={instrumentale ? 'Ex. Violon' : 'Facultatif'} />
               <datalist id="instruments">{INSTRUMENTS.map((i) => <option key={i} value={i} />)}</datalist>
             </div>
             <div>

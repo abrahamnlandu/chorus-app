@@ -30,7 +30,7 @@ export const sendNotification = async (req, res) => {
           <h1 style="color: white; margin: 0; font-size: 24px;">🎵 Chorus App</h1>
         </div>
         <div style="background: white; padding: 30px; border-radius: 0 0 12px 12px;">
-          <p style="color: #374151; font-size: 16px;">Bonjour <strong>${choriste.genre} ${choriste.nom}</strong>,</p>
+          <p style="color: #374151; font-size: 16px;">Bonjour <strong>${choriste.genre === "Sœur" ? "Sr." : "Fr."} ${[choriste.prenom, choriste.nom].filter(Boolean).join(" ")}</strong>,</p>
           <h2 style="color: #7c3aed; font-size: 20px; margin-top: 24px;">${notif.titre}</h2>
           <p style="color: #4b5563; line-height: 1.6; white-space: pre-line;">${notif.message}</p>
           ${notif.evenementId ? `

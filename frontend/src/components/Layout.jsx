@@ -22,7 +22,7 @@ export function aTraiter(a, user) {
   const l = [];
   const s = (n, un, plusieurs) => (n > 1 ? plusieurs : un);
   if (a.reponsesAttendues) l.push({ to: '/planning', texte: `${a.reponsesAttendues} séance${s(a.reponsesAttendues, '', 's')} vous ${s(a.reponsesAttendues, 'a été confiée', 'ont été confiées')} : indiquez si vous êtes disponible`, ton: 'rose' });
-  if (peut(user, 'planning.organiser')) {
+  if (peut(user, 'planning.organiser') || peut(user, 'planning.instru')) {
     if (a.remplacements) l.push({ to: '/planning', texte: `${a.remplacements} séance${s(a.remplacements, '', 's')} : remplaçant à désigner${a.volontairesProposes ? ` (${a.volontairesProposes} avec un dirigeant disponible)` : ''}`, ton: 'rose' });
     if (a.seancesAAffecter) l.push({ to: '/planning', texte: `${a.seancesAAffecter} séance${s(a.seancesAAffecter, '', 's')} à affecter dans les deux prochaines semaines` });
     if (a.sansReponse) l.push({ to: '/equipe', texte: `${a.sansReponse} affectation${s(a.sansReponse, '', 's')} sans réponse du dirigeant` });
@@ -31,7 +31,7 @@ export function aTraiter(a, user) {
   }
   if (a.aCorriger) l.push({ to: '/devoirs', texte: `${a.aCorriger} audio${s(a.aCorriger, '', 's')} de devoir à corriger` });
   if (a.messagesPrivesNonLus) l.push({ to: '/messages', texte: `${a.messagesPrivesNonLus} message${s(a.messagesPrivesNonLus, '', 's')} privé${s(a.messagesPrivesNonLus, '', 's')} non lu${s(a.messagesPrivesNonLus, '', 's')}`, ton: 'rose' });
-  if (a.comptesRendusAPublier) l.push({ to: '/cantiques-chantes', texte: `${a.comptesRendusAPublier} séance${s(a.comptesRendusAPublier, '', 's')} sans liste de cantiques chantés à publier` });
+  if (a.comptesRendusAPublier) l.push({ to: '/cantiques-chantes', texte: `${a.comptesRendusAPublier} séance${s(a.comptesRendusAPublier, '', 's')} sans liste de cantiques (chantés ou joués) à publier` });
   if (a.nouveauxMessages) l.push({ to: '/salon', texte: `${a.nouveauxMessages} nouveau${s(a.nouveauxMessages, '', 'x')} message${s(a.nouveauxMessages, '', 's')} au salon` });
   if (a.demandesPretes) l.push({ to: '/partitions', texte: `${a.demandesPretes} demande${s(a.demandesPretes, '', 's')} de partitions prête${s(a.demandesPretes, '', 's')}` });
   if (a.demandesEnAttente) l.push({ to: '/partitions', texte: `${a.demandesEnAttente} demande${s(a.demandesEnAttente, '', 's')} de partitions à préparer`, ton: 'rose' });

@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import MessagePrive from '../models/MessagePrive.js';
 import User from '../models/User.js';
 import Seance from '../models/Seance.js';
-import { estDirigeant } from '../config/permissions.js';
+import { estDirigeant, SECTIONS } from '../config/permissions.js';
 
 /**
  * Messagerie privée.
@@ -21,12 +21,13 @@ const plusJours = (d, n) => { const x = new Date(d); x.setUTCDate(x.getUTCDate()
 const ecritATous = (u) => u.role === 'admin' || estDirigeant(u);
 const CHAMPS_USER = 'nom role telephone aussiDirigeant choristeId';
 
-/** Séances proches et leur dirigeant (pour les choristes) */
-const seancesProches = () => Seance.find({
+/** Séances proches de la (des) chorale(s) du membre, et leurs dirigeants */
+const seancesProches = (user) => Seance.find({
   date: { $gte: plusJours(aujourdhui(), -JOURS_AVANT), $lte: plusJours(aujourdhui(), JOURS_APRES) },
   statut: { $ne: 'Annulée' },
-  dirigeant: { $ne: null }
-}).select('date type titre heure dirigeant').sort({ date: 1, type: -1 });
+  section: { $in: [...(user.choralesConcernees || SECTIONS), 'Toute la chorale'] },
+  $or: [{ dirigeant: { $ne: null } }, { 'codirigeants.0': { $exists: true } }]
+}).select('date type titre heure section dirigeant codirigeants').sort({ date: 1, type: -1 });
 
 async function peutEcrire(moi, autre) {
   if (!autre || autre.actif === false || String(autre._id) === moi.id) return false;
@@ -34,7 +35,7 @@ async function peutEcrire(moi, autre) {
   if (autre.role === 'responsable') return true;
   const [programme, aEcrit] = await Promise.all([
     Seance.exists({
-      dirigeant: autre._id, statut: { $ne: 'Annulée' },
+      $or: [{ dirigeant: autre._id }, { 'codirigeants.user': autre._id }], statut: { $ne: 'Annulée' },
       date: { $gte: plusJours(aujourdhui(), -JOURS_AVANT), $lte: plusJours(aujourdhui(), JOURS_APRES) }
     }),
     MessagePrive.exists({ de: autre._id, a: moi.id })
@@ -69,11 +70,11 @@ export const conversations = async (req, res) => {
 export const contacts = async (req, res) => {
   const [responsables, seances] = await Promise.all([
     User.find({ role: 'responsable', actif: { $ne: false }, _id: { $ne: req.user.id } }).select(CHAMPS_USER).sort({ nom: 1 }),
-    seancesProches().populate('dirigeant', CHAMPS_USER)
+    seancesProches(req.user).populate('dirigeant', CHAMPS_USER).populate('codirigeants.user', CHAMPS_USER)
   ]);
-  const programmes = seances
-    .filter((s) => s.dirigeant && String(s.dirigeant._id) !== req.user.id)
-    .map((s) => ({ seance: { _id: s._id, date: s.date, type: s.type, titre: s.titre, heure: s.heure }, dirigeant: s.dirigeant }));
+  const programmes = seances.flatMap((s) => [s.dirigeant, ...(s.codirigeants || []).map((c) => c.user)]
+    .filter((d) => d && String(d._id) !== req.user.id)
+    .map((d) => ({ seance: { _id: s._id, date: s.date, type: s.type, titre: s.titre, heure: s.heure, section: s.section }, dirigeant: d })));
   const out = { responsables, programmes };
   if (ecritATous(req.user)) {
     out.membres = await User.find({ actif: { $ne: false }, _id: { $ne: req.user.id } })

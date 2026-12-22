@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { ANCIENS_FORMATS } from '../models/Recueil.js';
 
 /**
  * Mises à niveau des données existantes, exécutées au démarrage.
@@ -51,6 +52,72 @@ export async function migrer() {
 
   // 5. Soumissions existantes : visibles par tous les dirigeants
   await db.collection('soumissions').updateMany({ destinataire: { $exists: false } }, { $set: { destinataire: { mode: 'tous' } } });
+
+  // Étapes à n'exécuter qu'une fois : on note leur passage
+  const faites = db.collection('chorus_migrations');
+  const uneFois = async (nom, etape) => {
+    if (await faites.findOne({ _id: nom })) return;
+    await etape();
+    await faites.insertOne({ _id: nom, le: new Date() });
+  };
+
+  // 6. Planning par chorale : les séances existantes sont celles de la chorale voix
+  await uneFois('seances-chorale-voix', async () => {
+    const r = await seances.updateMany({ section: 'Toute la chorale' }, { $set: { section: 'Voix' } });
+    if (r.modifiedCount) bilan.push(`${r.modifiedCount} séance(s) rattachée(s) au planning de la chorale voix`);
+  });
+
+  // 7. Listes de présence : un dirigeant → plusieurs dirigeants
+  const presences = db.collection('presences');
+  for (const p of await presences.find({ $or: [{ dirigeant: { $exists: true } }, { dirigeantExterne: { $exists: true } }] }).toArray()) {
+    await presences.updateOne({ _id: p._id }, {
+      $set: { dirigeants: p.dirigeant ? [p.dirigeant] : [], dirigeantsExternes: p.dirigeantExterne ? [p.dirigeantExterne] : [] },
+      $unset: { dirigeant: '', dirigeantExterne: '' }
+    });
+    bilan.push('liste de présence : dirigeant converti');
+  }
+
+  // 8. Cantiques chantés : liste simple → morceaux, chacun avec son dirigeant
+  for (const s of await seances.find({ 'compteRendu.chants': { $exists: true } }).toArray()) {
+    const cr = s.compteRendu;
+    const morceaux = [
+      ...(cr.chants || []).map((chant) => ({ chant, dirigeant: cr.dirigeant || undefined, dirigeantExterne: cr.dirigeantExterne || undefined })),
+      ...(cr.autresChants || []).map((titre) => ({ titre, dirigeant: cr.dirigeant || undefined, dirigeantExterne: cr.dirigeantExterne || undefined }))
+    ];
+    await seances.updateOne({ _id: s._id }, {
+      $set: {
+        'compteRendu.morceaux': morceaux,
+        'compteRendu.dirigeants': cr.dirigeant ? [cr.dirigeant] : [],
+        'compteRendu.dirigeantsExternes': cr.dirigeantExterne ? [cr.dirigeantExterne] : []
+      },
+      $unset: { 'compteRendu.chants': '', 'compteRendu.autresChants': '', 'compteRendu.dirigeant': '', 'compteRendu.dirigeantExterne': '' }
+    });
+    bilan.push('cantiques chantés : liste convertie');
+  }
+
+  // 9. Discussions : l'ancienne discussion commune devient la discussion générale
+  const canal = await db.collection('messages').updateMany({ canal: 'chorale' }, { $set: { canal: 'general' } });
+  if (canal.modifiedCount) bilan.push(`${canal.modifiedCount} message(s) placé(s) dans la discussion générale`);
+
+  // 10. Gestionnaires des partitions : chorale voix par défaut
+  await db.collection('users').updateMany({ role: 'partitions', 'chorales.0': { $exists: false } }, { $set: { chorales: ['Voix'] } });
+
+  // 11. Formats de partitions : Recueil Hymne, Recueil agrafé, Farde étui, Partition libre
+  await uneFois('formats-partitions-v2', async () => {
+    for (const [ancien, nouveau] of Object.entries(ANCIENS_FORMATS)) {
+      const r1 = await db.collection('recueils').updateMany({ format: ancien }, { $set: { format: nouveau } });
+      const r2 = await db.collection('chants').updateMany({ 'partitions.format': ancien }, { $set: { 'partitions.$[p].format': nouveau } }, { arrayFilters: [{ 'p.format': ancien }] });
+      const r3 = await db.collection('demandepartitions').updateMany({ format: ancien }, { $set: { format: nouveau } });
+      const n = r1.modifiedCount + r2.modifiedCount + r3.modifiedCount;
+      if (n) bilan.push(`format « ${ancien} » → « ${nouveau} » (${n})`);
+    }
+  });
+
+  // 12. Instruments de la chorale : guitare rythmique et guitare basse → guitare
+  await uneFois('instruments-v2', async () => {
+    const r = await db.collection('choristes').updateMany({ instrument: { $in: ['Guitare rythmique', 'Guitare basse', 'Guitare solo'] } }, { $set: { instrument: 'Guitare' } });
+    if (r.modifiedCount) bilan.push(`${r.modifiedCount} instrumentiste(s) : instrument « Guitare »`);
+  });
 
   if (bilan.length) console.log(`🔧 Mise à niveau des données :\n  - ${bilan.join('\n  - ')}`);
 }

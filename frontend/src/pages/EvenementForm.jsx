@@ -9,7 +9,7 @@ export default function EvenementForm() {
   const navigate = useNavigate();
   const [form, setForm] = useState({
     titre: '', type: 'Culte', date: new Date().toISOString().slice(0, 10),
-    heureDebut: '', heureFin: '', lieu: '', description: ''
+    heureDebut: '', heureFin: '', lieu: '', description: '', section: 'Toute la chorale'
   });
   const [loading, setLoading] = useState(false);
 
@@ -61,6 +61,15 @@ export default function EvenementForm() {
                 <option>Autre</option>
               </select>
             </div>
+          </div>
+          <div>
+            <label className="label">Pour qui ?</label>
+            <select className="input" value={form.section || 'Toute la chorale'} onChange={(e) => setForm({ ...form, section: e.target.value })}>
+              <option value="Toute la chorale">Les deux chorales</option>
+              <option value="Voix">Chorale voix</option>
+              <option value="Instrumentale">Chorale instrumentale</option>
+            </select>
+            <p className="hint">Les membres d'une seule chorale ne voient que ce qui les concerne.</p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>

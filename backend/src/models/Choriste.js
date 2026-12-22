@@ -20,7 +20,7 @@ const choristeSchema = new mongoose.Schema({
     enum: ['Soprano', 'Alto', 'Tenor', 'Basse'],
     required: [function () { return (this.sections || []).includes('Voix'); }, 'Le pupitre est obligatoire pour la chorale voix']
   },
-  instrument: String, // ex. Clavier, Guitare basse, Batterie…
+  instrument: String, // ex. Piano, Violon, Flûte…
   etatCivil: { type: String, enum: ['Célibataire', 'Marié(e)', 'Veuf/Veuve', 'Autre'], default: 'Célibataire' },
   fonction: {
     type: String,

@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
-import { ROLES, ROLES_DIRIGEANTS, peut, estDirigeant } from '../config/permissions.js';
+import { ROLES, ROLES_DIRIGEANTS, peut, estDirigeant, choralesDe } from '../config/permissions.js';
 
 export { ROLES, ROLES_DIRIGEANTS, peut, estDirigeant };
 
@@ -22,7 +22,8 @@ export const protect = async (req, res, next) => {
     return res.status(401).json({ message: 'Session expirée, veuillez vous reconnecter' });
   }
   try {
-    const u = await User.findById(payload.id).select('nom email role delegations aussiDirigeant choristeId actif').lean();
+    const u = await User.findById(payload.id).select('nom email role delegations chorales aussiDirigeant choristeId actif')
+      .populate('choristeId', 'sections').lean();
     if (!u) return res.status(401).json({ message: 'Compte introuvable' });
     if (u.actif === false) return res.status(403).json({ message: 'Ce compte est désactivé. Contactez l\'administrateur.' });
     req.user = {
@@ -31,9 +32,13 @@ export const protect = async (req, res, next) => {
       email: u.email,
       role: u.role,
       delegations: u.delegations || [],
+      chorales: u.chorales || [],
       aussiDirigeant: !!u.aussiDirigeant,
-      choristeId: u.choristeId ? String(u.choristeId) : null
+      choristeId: u.choristeId ? String(u.choristeId._id || u.choristeId) : null,
+      ficheSections: u.choristeId?.sections || []
     };
+    // Chorale(s) qui concernent ce membre : voix, instrumentale ou les deux
+    req.user.choralesConcernees = choralesDe(req.user);
     next();
   } catch (err) {
     next(err);

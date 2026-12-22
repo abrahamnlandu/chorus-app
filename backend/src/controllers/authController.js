@@ -1,5 +1,6 @@
 import User from '../models/User.js';
 import jwt from 'jsonwebtoken';
+import { choralesDe } from '../config/permissions.js';
 
 const signToken = (user) => jwt.sign(
   { id: user._id, role: user.role, nom: user.nom },
@@ -15,8 +16,12 @@ const profil = (user) => ({
   telephone: user.telephone,
   role: user.role,
   delegations: user.delegations || [],
+  chorales: user.chorales || [],
   aussiDirigeant: !!user.aussiDirigeant,
-  choristeId: user.choristeId
+  choristeId: user.choristeId,
+  ficheSections: user.choristeId?.sections || [],
+  // Chorale(s) qui concernent ce membre (planning, événements, discussions)
+  choralesConcernees: choralesDe({ ...user.toObject?.() ?? user, ficheSections: user.choristeId?.sections || [] })
 });
 
 /**
@@ -41,7 +46,7 @@ export const register = async (req, res) => {
 export const login = async (req, res) => {
   try {
     const { email, password } = req.body;
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email }).populate('choristeId', 'nom prenom genre pupitre sections instrument fonction');
     if (!user) return res.status(400).json({ message: 'Email ou mot de passe incorrect' });
     const ok = await user.comparePassword(password);
     if (!ok) return res.status(400).json({ message: 'Email ou mot de passe incorrect' });

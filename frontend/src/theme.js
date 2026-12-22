@@ -4,7 +4,46 @@ export const PUPITRES = ['Soprano', 'Alto', 'Tenor', 'Basse'];
 export const SECTIONS = ['Voix', 'Instrumentale'];
 export const ETATS_CIVILS = ['Célibataire', 'Marié(e)', 'Veuf/Veuve', 'Autre'];
 export const FONCTIONS = ['Choriste', 'Dirigeant', 'Dirigeant responsable', 'Gestionnaire des partitions', 'Chef de pupitre', 'Instrumentiste', 'Autre'];
-export const INSTRUMENTS = ['Clavier', 'Piano', 'Guitare solo', 'Guitare rythmique', 'Guitare basse', 'Batterie', 'Percussions', 'Saxophone', 'Trompette', 'Violon', 'Autre'];
+export const INSTRUMENTS = ['Piano', 'Violon', 'Violoncelle', 'Flûte', 'Guitare', 'Contrebasse', 'Mélodica', 'Saxophone', 'Harpe', 'Autre'];
+
+/** Titre de groupe dans les listes : les musiciens par instrument */
+export const PLURIEL_INSTRUMENTS = {
+  Piano: 'Pianistes',
+  Violon: 'Violonistes',
+  Violoncelle: 'Violoncellistes',
+  'Flûte': 'Flûtistes',
+  Guitare: 'Guitaristes',
+  Contrebasse: 'Contrebassistes',
+  'Mélodica': 'Mélodicistes',
+  Saxophone: 'Saxophonistes',
+  Harpe: 'Harpistes',
+  Autre: 'Autres instruments'
+};
+export const musiciensDe = (instrument) => PLURIEL_INSTRUMENTS[instrument] || (instrument || 'Instrument non précisé');
+
+/**
+ * Regroupe une liste de membres : par voix (Soprano, Alto, Tenor, Basse) ou par instrument.
+ * Renvoie [[titre, membres]] dans l'ordre d'affichage, groupes vides retirés.
+ */
+const parPrenom = (a, b) => `${a.prenom || ''} ${a.nom}`.localeCompare(`${b.prenom || ''} ${b.nom}`, 'fr');
+export const LIBELLE_PUPITRE = { Soprano: 'Soprano', Alto: 'Alto', Tenor: 'Ténor', Basse: 'Basse' };
+export function grouperParVoix(membres) {
+  const groupes = PUPITRES.map((p) => [LIBELLE_PUPITRE[p], membres.filter((m) => m.pupitre === p).sort(parPrenom)]);
+  groupes.push(['Voix non précisée', membres.filter((m) => !PUPITRES.includes(m.pupitre)).sort(parPrenom)]);
+  return groupes.filter(([, l]) => l.length);
+}
+/** Groupes d'une liste de présence : voix par pupitre, instrumentistes par instrument */
+export function groupesAppel(membres, section) {
+  if (section === 'Instrumentale') return grouperParInstrument(membres);
+  if (section === 'Voix') return grouperParVoix(membres);
+  return [...grouperParVoix(membres.filter(estVoix)), ...grouperParInstrument(membres.filter((c) => !estVoix(c)))];
+}
+export function grouperParInstrument(membres) {
+  const ordre = [...INSTRUMENTS, ...new Set(membres.map((m) => m.instrument).filter((i) => i && !INSTRUMENTS.includes(i)))];
+  const groupes = ordre.map((i) => [musiciensDe(i), membres.filter((m) => m.instrument === i).sort(parPrenom)]);
+  groupes.push(['Instrument non précisé', membres.filter((m) => !m.instrument).sort(parPrenom)]);
+  return groupes.filter(([, l]) => l.length);
+}
 
 export const pupitreTag = {
   Soprano: 'tag-coral',
@@ -41,14 +80,12 @@ export const typeTag = {
 };
 
 export const statutTag = {
-  // Cotisations
-  'Payé': 'tag-sage',
+  // Collectes
+  'Ouverte': 'tag-sky',
+  'Clôturée': 'tag-muted',
+  'Remise': 'tag-sage',
   'En attente': 'tag-gold',
-  'En retard': 'tag-rose',
-  // Programmes
   'Publié': 'tag-sage',
-  'Validé': 'tag-sage',
-  'Brouillon': 'tag-muted',
   // Planning
   'Confirmée': 'tag-sage',
   'À affecter': 'tag-gold',
@@ -83,25 +120,29 @@ export const libelleSections = (c) => {
 export const FONCTIONS_DIRIGEANTS = ['Dirigeant', 'Dirigeant responsable'];
 
 /** Formats de partitions (voir backend/src/models/Recueil.js) */
-export const FORMATS = ['Format Haïti', 'Recueil', 'Recueil imprimé', 'Recueil agrafé', 'Partition libre'];
+export const FORMATS = ['Recueil Hymne', 'Recueil agrafé', 'Farde étui', 'Partition libre'];
 export const FORMATS_DETAIL = {
-  'Format Haïti': 'Partitions au format Haïti',
-  Recueil: 'Premier groupe de recueils',
-  'Recueil imprimé': 'Recueils imprimés',
+  'Recueil Hymne': "Recueils d'hymnes",
   'Recueil agrafé': 'Recueils agrafés',
-  'Partition libre': 'Hors recueil, rangées dans un classeur'
+  'Farde étui': 'Partitions rangées en farde étui',
+  'Partition libre': 'Feuilles hors recueil'
 };
 export const formatTag = {
-  'Format Haïti': 'tag-coral',
-  Recueil: 'tag-gold',
-  'Recueil imprimé': 'tag-sky',
-  'Recueil agrafé': 'tag-sage',
+  'Recueil Hymne': 'tag-coral',
+  'Recueil agrafé': 'tag-gold',
+  'Farde étui': 'tag-sky',
   'Partition libre': 'tag-cream'
 };
 
 export const initiale = (nom) => (nom || '?').charAt(0).toUpperCase();
 
-export const nomComplet = (c) => [c?.genre, c?.prenom, c?.nom].filter(Boolean).join(' ');
+/** Frère → Fr., Sœur → Sr. */
+export const GENRE_COURT = { 'Frère': 'Fr.', 'Sœur': 'Sr.', Soeur: 'Sr.' };
+export const genreCourt = (g) => GENRE_COURT[g] || g || '';
+/** Nom affiché : « Fr. Prénom Nom » (le prénom d'abord) */
+export const nomComplet = (c) => [genreCourt(c?.genre), c?.prenom, c?.nom].filter(Boolean).join(' ');
+/** Sans le titre : « Prénom Nom » */
+export const prenomNom = (c) => [c?.prenom, c?.nom].filter(Boolean).join(' ');
 
 /** Tranche d'âge calculée à partir de la date de naissance */
 export const TRANCHES_AGE = ['Enfants', 'Adolescents', 'Jeunes', 'Adultes', 'Aînés'];

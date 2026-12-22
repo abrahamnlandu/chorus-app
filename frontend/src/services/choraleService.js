@@ -1,7 +1,7 @@
 import api from './api';
-/** Discussion publique de la chorale */
+/** Discussions des membres : canal « general » (les deux chorales), « voix » ou « instrumentale » */
 export const choraleService = {
-  getAll: (params) => api.get('/chorale/messages', { params }),
-  create: (data) => api.post('/chorale/messages', data),
-  remove: (id) => api.delete(`/chorale/messages/${id}`)
+  getAll: (canal, params = {}) => api.get('/chorale/messages', { params: { ...params, canal } }),
+  create: (canal, data) => api.post('/chorale/messages', { ...data, canal }, { params: { canal } }),
+  remove: (canal, id) => api.delete(`/chorale/messages/${id}`, { params: { canal } })
 };
