@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Search, Users, Phone, Pencil, Trash2, Guitar, LayoutGrid, List, SlidersHorizontal, Printer } from 'lucide-react';
+import { Plus, Search, Users, Phone, Pencil, Trash2, Guitar, LayoutGrid, List, SlidersHorizontal, Printer, GraduationCap } from 'lucide-react';
 import ExportListe from '../components/ExportListe';
 import { CHAMPS_CHORISTES, GROUPES_CHORISTES, triChoriste } from '../utils/impression';
 import { choristeService } from '../services/choristeService';
@@ -10,7 +10,7 @@ import { useAuth } from '../context/AuthContext';
 import { peut } from '../utils/roles';
 import { PageHeader, EmptyState } from '../components/ui';
 import Loader from '../components/Loader';
-import { PUPITRES, ETATS_CIVILS, TRANCHES_AGE, TRANCHES_DETAIL, FONCTIONS_DIRIGEANTS, pupitreTag, initiale, trancheAge, nomComplet, sectionsDe } from '../theme';
+import { PUPITRES, ETATS_CIVILS, TRANCHES_AGE, TRANCHES_DETAIL, FONCTIONS_DIRIGEANTS, pupitreTag, initiale, trancheAge, nomComplet, sectionsDe, estApprenant, estMembre, apprentissageDe, libelleSections, libelleApprenant } from '../theme';
 
 export default function Choristes() {
   const { user } = useAuth();
@@ -18,7 +18,7 @@ export default function Choristes() {
   const suppression = peut(user, 'choristes.supprimer');
   const [choristes, setChoristes] = useState(null);
   const [search, setSearch] = useState('');
-  const [f, setF] = useState({ section: '', pupitre: '', genre: '', etatCivil: '', tranche: '', actif: 'true' });
+  const [f, setF] = useState({ section: '', pupitre: '', genre: '', etatCivil: '', tranche: '', categorie: '', actif: 'true' });
   const [vue, setVue] = useState('grille');
   const [filtresOuverts, setFiltresOuverts] = useState(false);
   const [showForm, setShowForm] = useState(false);
@@ -37,6 +37,8 @@ export default function Choristes() {
   const filtered = useMemo(() => (choristes || []).filter((c) => {
     if (search && !`${c.nom} ${c.prenom || ''} ${c.instrument || ''}`.toLowerCase().includes(search.toLowerCase())) return false;
     if (f.section && !sectionsDe(c).includes(f.section)) return false;
+    if (f.categorie === 'apprenant' && !estApprenant(c, f.section || undefined)) return false;
+    if (f.categorie === 'membre' && !(f.section ? estMembre(c, f.section) : sectionsDe(c).some((s) => estMembre(c, s)))) return false;
     if (f.pupitre && c.pupitre !== f.pupitre) return false;
     if (f.genre && c.genre !== f.genre) return false;
     if (f.etatCivil && (c.etatCivil || 'Célibataire') !== f.etatCivil) return false;
@@ -50,6 +52,7 @@ export default function Choristes() {
     ['Chorale voix', actifs.filter((c) => sectionsDe(c).includes('Voix')).length],
     ['Instrumentale', actifs.filter((c) => sectionsDe(c).includes('Instrumentale')).length],
     ['Les deux', actifs.filter((c) => sectionsDe(c).length === 2).length],
+    ['Apprenants', actifs.filter((c) => estApprenant(c)).length],
     ['Frères', actifs.filter((c) => c.genre === 'Frère').length],
     ['Sœurs', actifs.filter((c) => c.genre === 'Sœur').length],
     ['Marié(e)s', actifs.filter((c) => c.etatCivil === 'Marié(e)').length],
@@ -70,7 +73,7 @@ export default function Choristes() {
       </PageHeader>
 
       {/* Composition */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-px rounded-xl overflow-hidden border border-navy-700/60 bg-navy-700/60">
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-px rounded-xl overflow-hidden border border-navy-700/60 bg-navy-700/60">
         {stats.map(([l, n]) => (
           <div key={l} className="bg-navy-850 px-4 py-4">
             <p className="font-display text-2xl font-semibold text-cream-50 tabular-nums">{n}</p>
@@ -102,7 +105,13 @@ export default function Choristes() {
           </div>
         </div>
         {filtresOuverts && (
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-3 pt-4 divider animate-fade">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 pt-4 divider animate-fade">
+            <div>
+              <label className="label">Catégorie</label>
+              <select className="input py-2" value={f.categorie} onChange={set('categorie')}>
+                <option value="">Tous</option><option value="membre">Membres</option><option value="apprenant">Apprenants</option>
+              </select>
+            </div>
             <div>
               <label className="label">Pupitre</label>
               <select className="input py-2" value={f.pupitre} onChange={set('pupitre')}>
@@ -154,7 +163,7 @@ export default function Choristes() {
               {filtered.map((c) => (
                 <tr key={c._id} className={!c.actif ? 'opacity-60' : ''}>
                   <td><Link to={`/choristes/${c._id}`} className="flex items-center gap-3 font-semibold text-cream-50 hover:text-coral-300"><div className="avatar w-8 h-8 text-xs">{initiale(c.nom)}</div>{nomComplet(c)}</Link></td>
-                  <td>{sectionsDe(c).length === 2 ? 'Voix et instrumentale' : sectionsDe(c)[0]}</td>
+                  <td>{libelleSections(c)}</td>
                   <td>{c.pupitre && <span className={pupitreTag[c.pupitre]}>{c.pupitre}</span>} {c.instrument && <span className="text-cream-300 text-xs">{c.instrument}</span>}</td>
                   <td className="text-cream-300">{trancheAge(c.dateNaissance) || '—'}</td>
                   <td className="text-cream-300">{c.etatCivil || '—'}</td>
@@ -180,7 +189,8 @@ export default function Choristes() {
                 </div>
               </Link>
               <div className="flex flex-wrap gap-1.5 mt-4">
-                {sectionsDe(c).includes('Instrumentale') && <span className="tag-sky"><Guitar size={11} /> Instrumentale</span>}
+                {apprentissageDe(c).map((s) => <span key={s} className="tag-gold"><GraduationCap size={11} /> {libelleApprenant(s)}</span>)}
+                {estMembre(c, 'Instrumentale') && <span className="tag-sky"><Guitar size={11} /> Instrumentale</span>}
                 {c.pupitre && <span className={pupitreTag[c.pupitre]}>{c.pupitre}</span>}
                 {c.instrument && <span className="tag-muted">{c.instrument}</span>}
                 {c.etatCivil && <span className="tag-muted">{c.etatCivil}</span>}
@@ -217,6 +227,7 @@ export default function Choristes() {
             { cle: 'actifs', label: 'Tous les membres actifs', appliquer: (l) => l.filter((c) => c.actif) },
             { cle: 'voix', label: 'Chorale voix', appliquer: (l) => l.filter((c) => c.actif && sectionsDe(c).includes('Voix')) },
             { cle: 'instru', label: 'Chorale instrumentale', appliquer: (l) => l.filter((c) => c.actif && sectionsDe(c).includes('Instrumentale')) },
+            { cle: 'apprenants', label: 'Apprenants', appliquer: (l) => l.filter((c) => c.actif && estApprenant(c)) },
             { cle: 'dirigeants', label: 'Dirigeants', appliquer: (l) => l.filter((c) => c.actif && FONCTIONS_DIRIGEANTS.includes(c.fonction)) },
             { cle: 'affiches', label: `Sélection à l'écran (${filtered.length})`, appliquer: () => filtered },
             { cle: 'inactifs', label: 'Membres inactifs', appliquer: (l) => l.filter((c) => !c.actif) }

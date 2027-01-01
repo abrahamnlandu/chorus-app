@@ -4,7 +4,7 @@ import User from '../models/User.js';
 import Seance from '../models/Seance.js';
 import { FILTRE_DIRIGEANTS, SECTIONS, peut, sectionsPointage } from '../config/permissions.js';
 
-const CHAMPS_CHORISTE = 'nom prenom genre pupitre sections instrument fonction';
+const CHAMPS_CHORISTE = 'nom prenom genre pupitre sections apprentissage instrument fonction';
 const jourUTC = (s) => new Date(`${String(s).slice(0, 10)}T00:00:00.000Z`);
 const idDe = (v) => String(v?._id || v || '');
 
@@ -62,6 +62,7 @@ async function preparer(body) {
   if ('section' in body) data.section = ['Toute la chorale', ...SECTIONS].includes(body.section) ? body.section : 'Voix';
   if (body.date) data.date = jourUTC(body.date);
   if ('seance' in body) data.seance = body.seance || null;
+  if ('apprenants' in body) data.apprenants = !!body.apprenants;
   if ('dirigeants' in body) {
     const ids = [...new Set((body.dirigeants || []).filter(Boolean).map(String))];
     const valides = ids.length ? await User.find({ ...FILTRE_DIRIGEANTS, _id: { $in: ids } }).select('_id') : [];

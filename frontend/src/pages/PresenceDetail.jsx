@@ -7,7 +7,7 @@ import { presenceService } from '../services/presenceService';
 import { useAuth } from '../context/AuthContext';
 import { peut } from '../utils/roles';
 import Loader from '../components/Loader';
-import { typeTag, initiale, nomComplet, groupesAppel } from '../theme';
+import { typeTag, initiale, nomComplet, groupesAppel, estRepetition } from '../theme';
 
 function Section({ title, list, icon: Icon, tile, accent, retards, section }) {
   let n = 0;
@@ -88,7 +88,7 @@ export default function PresenceDetail() {
       <div className="card">
         <div className="flex flex-wrap items-start gap-6">
           <div className="flex-1 min-w-[16rem]">
-            <span className={typeTag[p.type] || 'tag-muted'}>{p.type}</span>
+            <span className={typeTag[p.type] || 'tag-muted'}>{p.type}</span>{estRepetition(p.type) && p.apprenants && <span className="tag-gold ml-2">Avec les apprenants</span>}
             <h1 className="page-title mt-3">{p.titre || p.type}</h1>
             <p className="page-subtitle capitalize">
               {new Date(p.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}

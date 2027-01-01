@@ -12,6 +12,8 @@ const presenceSchema = new mongoose.Schema({
   section: { type: String, enum: ['Toute la chorale', 'Voix', 'Instrumentale'], default: 'Toute la chorale' },
   titre: String,
   seance: { type: mongoose.Schema.Types.ObjectId, ref: 'Seance' },
+  // Répétition : les apprenants n'y sont pointés que s'ils sont appelés à y prendre part
+  apprenants: { type: Boolean, default: false },
   // Dirigeant(s) qui ont effectivement conduit la répétition ou le service
   dirigeants: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
   dirigeantsExternes: [String], // dirigeants invités, sans compte dans Chorus

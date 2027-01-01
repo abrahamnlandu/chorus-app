@@ -33,10 +33,28 @@ export function grouperParVoix(membres) {
   return groupes.filter(([, l]) => l.length);
 }
 /** Groupes d'une liste de présence : voix par pupitre, instrumentistes par instrument */
+// Les apprenants sont regroupés à part, après les membres de la chorale
 export function groupesAppel(membres, section) {
-  if (section === 'Instrumentale') return grouperParInstrument(membres);
-  if (section === 'Voix') return grouperParVoix(membres);
-  return [...grouperParVoix(membres.filter(estVoix)), ...grouperParInstrument(membres.filter((c) => !estVoix(c)))];
+  const apprenants = (ch, titre) => {
+    const l = membres.filter((c) => estApprenant(c, ch)).sort(parPrenom);
+    return l.length ? [[titre, l]] : [];
+  };
+  if (section === 'Instrumentale') {
+    return [...grouperParInstrument(membres.filter((c) => !estApprenant(c, 'Instrumentale'))), ...apprenants('Instrumentale', 'Apprenants')];
+  }
+  if (section === 'Voix') {
+    return [...grouperParVoix(membres.filter((c) => !estApprenant(c, 'Voix'))), ...apprenants('Voix', 'Apprenants')];
+  }
+  // Les deux chorales : chacun figure une seule fois
+  const voix = membres.filter((c) => estMembre(c, 'Voix'));
+  const instru = membres.filter((c) => !estMembre(c, 'Voix') && estMembre(c, 'Instrumentale'));
+  const reste = membres.filter((c) => !estMembre(c, 'Voix') && !estMembre(c, 'Instrumentale'));
+  const av = reste.filter((c) => estApprenant(c, 'Voix')).sort(parPrenom);
+  const ai = reste.filter((c) => !estApprenant(c, 'Voix')).sort(parPrenom);
+  return [
+    ...grouperParVoix(voix), ...grouperParInstrument(instru),
+    ...(av.length ? [['Apprenants · voix', av]] : []), ...(ai.length ? [['Apprenants · instrumentale', ai]] : [])
+  ];
 }
 export function grouperParInstrument(membres) {
   const ordre = [...INSTRUMENTS, ...new Set(membres.map((m) => m.instrument).filter((i) => i && !INSTRUMENTS.includes(i)))];
@@ -80,10 +98,6 @@ export const typeTag = {
 };
 
 export const statutTag = {
-  // Collectes
-  'Ouverte': 'tag-sky',
-  'Clôturée': 'tag-muted',
-  'Remise': 'tag-sage',
   'En attente': 'tag-gold',
   'Publié': 'tag-sage',
   // Planning
@@ -111,10 +125,23 @@ export const sectionTag = { Voix: 'tag-cream', Instrumentale: 'tag-sky' };
 export const sectionsDe = (c) => (c?.sections?.length ? c.sections : [c?.section || 'Voix']);
 export const estVoix = (c) => sectionsDe(c).includes('Voix');
 export const estInstrumentiste = (c) => sectionsDe(c).includes('Instrumentale');
+/** Apprenants : encadrés dans l'apprentissage avant de rejoindre la chorale voix ou instrumentale */
+export const apprentissageDe = (c) => (c?.apprentissage || []).filter((s) => sectionsDe(c).includes(s));
+export const estApprenant = (c, section) => (section ? apprentissageDe(c).includes(section) : apprentissageDe(c).length > 0);
+/** Membre à part entière de cette chorale (pas en apprentissage) */
+export const estMembre = (c, section) => sectionsDe(c).includes(section) && !estApprenant(c, section);
+/** Apprenant dans toutes les chorales pointées (section : Voix, Instrumentale ou Toute la chorale) : absent des répétitions sauf s'il y est appelé */
+export const apprenantSeulement = (c, section) => {
+  const ch = sectionsDe(c).filter((x) => section === 'Toute la chorale' || x === section);
+  return ch.length > 0 && ch.every((x) => estApprenant(c, x));
+};
+export const estRepetition = (type) => type === 'Répétition' || type === 'Répétition générale';
+export const libelleApprenant = (section) => (section === 'Instrumentale' ? 'Apprenant instrumentale' : 'Apprenant voix');
 export const libelleSections = (c) => {
   const s = sectionsDe(c);
-  if (s.length === 2) return 'Voix et instrumentale';
-  return s[0] === 'Instrumentale' ? 'Chorale instrumentale' : 'Chorale voix';
+  const mot = (x) => (estApprenant(c, x) ? `apprenant ${x === 'Voix' ? 'voix' : 'instrumentale'}` : x === 'Voix' ? 'chorale voix' : 'chorale instrumentale');
+  const texte = s.map(mot).join(' et ');
+  return texte.charAt(0).toUpperCase() + texte.slice(1);
 };
 /** Les dirigeants appartiennent d'office aux deux chorales */
 export const FONCTIONS_DIRIGEANTS = ['Dirigeant', 'Dirigeant responsable'];

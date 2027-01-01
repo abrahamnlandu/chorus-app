@@ -32,7 +32,7 @@ export default function Presences() {
         <div>
           <p className="eyebrow mb-2">Vie de la chorale</p>
           <h1 className="page-title">Présences</h1>
-          <p className="page-subtitle">Listes de présence du mardi, du samedi, du dimanche et des cultes. Elles déterminent qui peut servir.</p>
+          <p className="page-subtitle">Listes de présence du mardi, du samedi, du dimanche et des cultes. Elles déterminent la fréquence de chaque choriste.</p>
         </div>
         <div className="flex gap-2 flex-wrap">
           <Link to="/presences/service" className="btn-secondary"><ShieldCheck size={16} /> Aptitude au service</Link>

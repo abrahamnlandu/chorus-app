@@ -46,7 +46,7 @@ export const register = async (req, res) => {
 export const login = async (req, res) => {
   try {
     const { email, password } = req.body;
-    const user = await User.findOne({ email }).populate('choristeId', 'nom prenom genre pupitre sections instrument fonction');
+    const user = await User.findOne({ email }).populate('choristeId', 'nom prenom genre pupitre sections apprentissage instrument fonction');
     if (!user) return res.status(400).json({ message: 'Email ou mot de passe incorrect' });
     const ok = await user.comparePassword(password);
     if (!ok) return res.status(400).json({ message: 'Email ou mot de passe incorrect' });
@@ -60,7 +60,7 @@ export const login = async (req, res) => {
 export const me = async (req, res) => {
   const user = await User.findById(req.user.id)
     .select('-password')
-    .populate('choristeId', 'nom prenom genre pupitre sections instrument fonction');
+    .populate('choristeId', 'nom prenom genre pupitre sections apprentissage instrument fonction');
   if (!user) return res.status(401).json({ message: 'Compte introuvable' });
   if (user.actif === false) return res.status(401).json({ message: 'Ce compte est désactivé' });
   res.json(profil(user)); // même forme qu'à la connexion, avec la fiche choriste détaillée

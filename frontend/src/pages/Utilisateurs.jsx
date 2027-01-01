@@ -20,7 +20,6 @@ const DROITS = [
   ['Gérer les comptes et les rôles', 'utilisateurs.gerer'],
   ['Organiser le planning et affecter les dirigeants', 'planning.organiser'],
   ['Publier les cantiques chantés ou joués', 'seances.publier'],
-  ["Ouvrir une collecte d'entraide", 'collectes.ouvrir'],
   ['Confier la liste de présence', 'equipe.gerer'],
   ['Diriger, confirmer ou décliner une séance', 'planning.repondre'],
   ['Donner et corriger les devoirs', 'devoirs.donner'],

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ChevronLeft, ChevronRight, CalendarPlus, UserX, Pencil, ClipboardCheck, FileMusic, Clock,
-  AlertTriangle, Guitar, Mic2, Trash2, Check, Hand, UserCog, Info, ListChecks, Hourglass, Mail, ListMusic, Flag, Users
+  AlertTriangle, Guitar, Mic2, Trash2, Check, Hand, UserCog, Info, ListChecks, Hourglass, Mail, ListMusic, Flag, Users, GraduationCap
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { planningService } from '../services/planningService';
@@ -157,12 +157,12 @@ export default function Planning() {
     _id: s._id, complet, titre: s.titre || '', heure: s.heure || '', section: s.section, statut: s.statut,
     date: String(s.date).slice(0, 10), type: s.type,
     dirigeant: s.dirigeant?._id || '', codirigeants: (s.codirigeants || []).map((c) => idDe(c.user)).filter(Boolean),
-    pointeur: s.pointeur?._id || '', publieur: s.publieur?._id || '', instrumentalePreste: !!s.instrumentalePreste,
+    pointeur: s.pointeur?._id || '', publieur: s.publieur?._id || '', instrumentalePreste: !!s.instrumentalePreste, apprenants: !!s.apprenants,
     chants: (s.chants || []).map((c) => c._id), notes: s.notes || ''
   });
 
   const nouvelleSeance = (date = isoJour(lundi)) => setNouvelle({
-    date, type: 'Répétition', section: chorale, heure: '', titre: ferieDu(date) ? `Culte — ${ferieDu(date)}` : '', dirigeant: '', codirigeants: []
+    date, type: 'Répétition', section: chorale, heure: '', titre: ferieDu(date) ? `Culte — ${ferieDu(date)}` : '', dirigeant: '', codirigeants: [], apprenants: false
   });
 
   return (
@@ -408,6 +408,12 @@ export default function Planning() {
                   principal={edition.dirigeant} autres={edition.codirigeants}
                   onChange={(principal, autres) => setEdition({ ...edition, dirigeant: principal, codirigeants: autres })}
                 />
+                {edition.type === 'Répétition' && (
+                  <label className="flex items-center gap-3 surface p-3 cursor-pointer">
+                    <input type="checkbox" checked={!!edition.apprenants} onChange={(e) => setEdition({ ...edition, apprenants: e.target.checked })} />
+                    <span className="text-sm text-cream-100">Les apprenants sont appelés à cette répétition <span className="text-cream-400">(sinon ils ne figurent pas sur la liste de présence)</span></span>
+                  </label>
+                )}
                 {edition.type === 'Culte' && edition.section === 'Voix' && (
                   <label className="flex items-center gap-3 surface p-3 cursor-pointer">
                     <input type="checkbox" checked={edition.instrumentalePreste} onChange={(e) => setEdition({ ...edition, instrumentalePreste: e.target.checked })} />
@@ -513,6 +519,12 @@ export default function Planning() {
               principal={nouvelle.dirigeant} autres={nouvelle.codirigeants}
               onChange={(principal, autres) => setNouvelle({ ...nouvelle, dirigeant: principal, codirigeants: autres })}
             />
+            {nouvelle.type === 'Répétition' && (
+                  <label className="flex items-center gap-3 surface p-3 cursor-pointer">
+                    <input type="checkbox" checked={!!nouvelle.apprenants} onChange={(e) => setNouvelle({ ...nouvelle, apprenants: e.target.checked })} />
+                    <span className="text-sm text-cream-100">Les apprenants sont appelés à cette répétition <span className="text-cream-400">(sinon ils ne figurent pas sur la liste de présence)</span></span>
+                  </label>
+                )}
             <div className="flex gap-3">
               <button type="button" onClick={() => setNouvelle(null)} className="btn-secondary flex-1 justify-center">Annuler</button>
               <button type="submit" className="btn-primary flex-1 justify-center">Ajouter</button>
@@ -615,6 +627,7 @@ function SeanceCarte({ s, moi, user, organise, dirigeant, dirigeants, onAffecter
             {s.section === 'Toute la chorale' && <span className="tag-muted"><Users size={11} /> Les deux chorales</span>}
             {instru && <span className="tag-sky"><Guitar size={11} /> Instrumentale</span>}
             {s.instrumentalePreste && <span className="tag-sky"><Guitar size={11} /> Avec l'instrumentale</span>}
+            {s.type === 'Répétition' && s.apprenants && <span className="tag-gold"><GraduationCap size={11} /> Avec les apprenants</span>}
             {s.ferie && <span className="tag-gold"><Flag size={11} /> Férié</span>}
           </div>
           <p className={`font-semibold text-cream-50 ${annulee ? 'line-through' : ''}`}>{s.titre || s.type}</p>

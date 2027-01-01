@@ -1,5 +1,5 @@
 import {
-  Home, Users, ClipboardCheck, Music, Calendar, BarChart3, Bell, HeartHandshake,
+  Home, Users, ClipboardCheck, Music, Calendar, BarChart3, Bell,
   Headphones, CalendarRange, GraduationCap, FileMusic, MessagesSquare, ShieldCheck, Library, UserCog,
   MessageCircle, Mail, ListMusic
 } from 'lucide-react';
@@ -28,8 +28,7 @@ export const NAVIGATION = [
       { to: '/choristes', label: 'Choristes', icon: Users, voir: si('choristes.voir'), description: 'Membres de la chorale voix et instrumentale' },
       { to: '/presences', label: 'Présences', icon: ClipboardCheck, voir: si('presences.voir'), description: 'Listes de présence et aptitude au service',
         badge: (a) => a?.pointagesConfies },
-      { to: '/evenements', label: 'Événements', icon: Calendar, voir: tous, description: 'Concerts, sorties et dates particulières' },
-      { to: '/collectes', label: "Collectes d'entraide", icon: HeartHandshake, voir: si('collectes.voir'), description: 'Soutien à un membre dans le besoin, à la demande des dirigeants' }
+      { to: '/evenements', label: 'Événements', icon: Calendar, voir: tous, description: 'Concerts, sorties et dates particulières' }
     ]
   },
   {

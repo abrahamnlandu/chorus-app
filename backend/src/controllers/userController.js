@@ -27,7 +27,7 @@ export const equipe = async (_, res) => {
 export const membres = async (_, res) => {
   const users = await User.find({ actif: { $ne: false }, role: { $in: ['partitions', 'choriste'] } })
     .select('nom role telephone delegations chorales choristeId')
-    .populate('choristeId', 'nom prenom genre pupitre sections instrument')
+    .populate('choristeId', 'nom prenom genre pupitre sections apprentissage instrument')
     .sort({ nom: 1 });
   res.json(users);
 };
@@ -39,7 +39,7 @@ export const membres = async (_, res) => {
 export const designables = async (req, res) => {
   const users = await User.find({ actif: { $ne: false }, role: { $in: ['partitions', 'choriste'] } })
     .select('nom role delegations chorales choristeId')
-    .populate('choristeId', 'nom prenom genre pupitre sections instrument')
+    .populate('choristeId', 'nom prenom genre pupitre sections apprentissage instrument')
     .sort({ nom: 1 });
   const section = SECTIONS.includes(req.query.section) ? req.query.section : null;
   const dans = (u) => {

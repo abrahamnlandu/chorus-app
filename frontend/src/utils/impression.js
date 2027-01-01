@@ -5,7 +5,7 @@
  * dans un cadre invisible : la fenêtre d'impression du navigateur s'ouvre et l'on choisit
  * « Enregistrer au format PDF » ou une imprimante.
  */
-import { nomComplet, sectionsDe, estVoix, estInstrumentiste, groupesAppel } from '../theme';
+import { nomComplet, sectionsDe, estVoix, estInstrumentiste, groupesAppel, estApprenant, estMembre, apprentissageDe, libelleApprenant } from '../theme';
 
 const echapper = (v) => String(v ?? '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -201,6 +201,7 @@ export const CHAMPS_CHORISTES = [
   { cle: 'pupitre', label: 'Pupitre', valeur: (c) => (estVoix(c) ? c.pupitre : ''), defaut: true },
   { cle: 'instrument', label: 'Instrument', valeur: (c) => (estInstrumentiste(c) ? c.instrument : '') },
   { cle: 'chorales', label: 'Chorale(s)', valeur: (c) => sectionsDe(c).map((s) => (s === 'Voix' ? 'Voix' : 'Instrumentale')).join(' + ') },
+  { cle: 'categorie', label: 'Catégorie', valeur: (c) => (apprentissageDe(c).length ? apprentissageDe(c).map(libelleApprenant).join(' + ') : 'Membre') },
   { cle: 'telephone', label: 'Téléphone', valeur: (c) => c.telephone, defaut: true },
   { cle: 'email', label: 'Email', valeur: (c) => c.email },
   { cle: 'fonction', label: 'Fonction', valeur: (c) => (c.fonction && c.fonction !== 'Choriste' ? c.fonction : '') },
@@ -214,7 +215,12 @@ export const GROUPES_CHORISTES = [
   { cle: 'voix', label: 'Par voix, puis instrumentistes par instrument', grouper: (l) => grouperParVoix(l) },
   {
     cle: 'chorale', label: 'Par chorale',
-    grouper: (l) => [['Chorale voix', l.filter(estVoix)], ['Chorale instrumentale', l.filter(estInstrumentiste)]]
+    grouper: (l) => [['Chorale voix', l.filter((c) => estMembre(c, 'Voix'))], ['Chorale instrumentale', l.filter((c) => estMembre(c, 'Instrumentale'))],
+      ['Apprenants · voix', l.filter((c) => estApprenant(c, 'Voix'))], ['Apprenants · instrumentale', l.filter((c) => estApprenant(c, 'Instrumentale'))]]
+  },
+  {
+    cle: 'categorie', label: 'Membres et apprenants',
+    grouper: (l) => [['Membres', l.filter((c) => !estApprenant(c))], ['Apprenants', l.filter((c) => estApprenant(c))]]
   },
   { cle: 'genre', label: 'Frères et sœurs', grouper: (l) => [['Frères', l.filter((c) => c.genre !== 'Sœur')], ['Sœurs', l.filter((c) => c.genre === 'Sœur')]] }
 ];

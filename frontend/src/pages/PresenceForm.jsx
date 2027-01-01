@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Check, X, AlertCircle, Clock, Search, Mic2, CalendarCheck, Printer, Plus } from 'lucide-react';
+import { ArrowLeft, Check, X, AlertCircle, Clock, Search, Mic2, CalendarCheck, Printer, Plus, GraduationCap } from 'lucide-react';
 import { imprimerFeuillePresence } from '../utils/impression';
 import toast from 'react-hot-toast';
 import { choristeService } from '../services/choristeService';
@@ -13,7 +13,7 @@ import Loader from '../components/Loader';
 import { estDirigeant } from '../utils/roles';
 import { sectionsPointage } from '../utils/permissions';
 import {
-  initiale, nomComplet, isoJour, sectionsDe, FONCTIONS_DIRIGEANTS, groupesAppel
+  initiale, nomComplet, isoJour, sectionsDe, FONCTIONS_DIRIGEANTS, groupesAppel, apprenantSeulement, estRepetition
 } from '../theme';
 
 const NOMS_JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
@@ -53,7 +53,7 @@ export default function PresenceForm() {
   const [form, setForm] = useState({
     date: dateInit, type: typeInit, section: permises.length === 1 ? permises[0] : 'Voix',
     titre: titreDuJour(dateInit, typeInit), observations: '', seance: seanceParam,
-    dirigeants: [], dirigeantsExternes: []
+    dirigeants: [], dirigeantsExternes: [], apprenants: false
   });
   const [invite, setInvite] = useState('');
   const [dirigeantsChoisis, setDirigeantsChoisis] = useState(false);
@@ -88,7 +88,9 @@ export default function PresenceForm() {
         setForm({
           date: p.date.slice(0, 10), type: p.type, section: p.section || 'Voix',
           titre: p.titre || '', observations: p.observations || '', seance: idDe(p.seance),
-          dirigeants: (p.dirigeants || []).map(idDe), dirigeantsExternes: p.dirigeantsExternes || []
+          dirigeants: (p.dirigeants || []).map(idDe), dirigeantsExternes: p.dirigeantsExternes || [],
+          // Anciennes listes : les apprenants déjà pointés y restent
+          apprenants: !!p.apprenants || tous.some((c) => init[c._id] && apprenantSeulement(c, p.section || 'Voix'))
         });
         setDirigeantsChoisis(true);
         setTitreModifie(true);
@@ -126,6 +128,7 @@ export default function PresenceForm() {
       section: edition ? f.section : seanceDuJour.section,
       type: edition ? f.type : seanceDuJour.type,
       titre: titreModifie ? f.titre : seanceDuJour.titre || f.titre,
+      apprenants: edition ? f.apprenants : !!seanceDuJour.apprenants,
       dirigeants: dirigeantsChoisis ? f.dirigeants
         : [seanceDuJour.dirigeant, ...(seanceDuJour.codirigeants || []).map((c) => c.user)].filter(Boolean).map(idDe)
     }));
@@ -148,9 +151,13 @@ export default function PresenceForm() {
     setInvite('');
   };
 
+  // Les apprenants ne prennent part à une répétition que s'ils y sont appelés
+  const repetition = estRepetition(form.type);
+  const apprenantsSection = useMemo(() => choristes.filter((c) => apprenantSeulement(c, form.section)), [choristes, form.section]);
   const concernes = useMemo(() => choristes.filter((c) =>
-    form.section === 'Toute la chorale' || sectionsDe(c).includes(form.section)
-  ), [choristes, form.section]);
+    (form.section === 'Toute la chorale' || sectionsDe(c).includes(form.section))
+    && (!repetition || form.apprenants || !apprenantSeulement(c, form.section))
+  ), [choristes, form.section, repetition, form.apprenants]);
 
   const groupes = useMemo(() => {
     const filtre = (c) => !q || nomComplet(c).toLowerCase().includes(q.toLowerCase());
@@ -298,6 +305,20 @@ export default function PresenceForm() {
             </div>
           </div>
         </div>
+
+        {repetition && apprenantsSection.length > 0 && (
+          <label className="card flex items-start gap-3 cursor-pointer py-4">
+            <input type="checkbox" className="mt-1 accent-coral-500" checked={form.apprenants} onChange={(e) => setForm({ ...form, apprenants: e.target.checked })} />
+            <span className="text-sm">
+              <span className="font-semibold text-cream-50 flex items-center gap-2"><GraduationCap size={16} className="text-gold-300" /> Les apprenants sont appelés à cette répétition</span>
+              <span className="text-cream-400">
+                {form.apprenants
+                  ? `Les ${apprenantsSection.length} apprenant${apprenantsSection.length > 1 ? 's' : ''} figurent à la fin de la liste.`
+                  : `Sinon ils ne prennent pas part aux répétitions : ${apprenantsSection.length} apprenant${apprenantsSection.length > 1 ? 's' : ''} hors de la liste.`}
+              </span>
+            </span>
+          </label>
+        )}
 
         <div className="card">
           <div className="flex flex-col lg:flex-row lg:items-center gap-3 mb-6">

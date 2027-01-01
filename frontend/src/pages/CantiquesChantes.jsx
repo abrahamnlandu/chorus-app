@@ -13,25 +13,44 @@ import Loader from '../components/Loader';
 import PartageTexte from '../components/PartageTexte';
 import { peut, estDirigeant, choralesDeUser, LIBELLE_CHORALE } from '../utils/roles';
 import { sectionsPartitions } from '../utils/permissions';
-import { typeTag, formatDate } from '../theme';
-import { imprimer, texteListe } from '../utils/impression';
+import { typeTag, formatDate, nomComplet } from '../theme';
+import { imprimer } from '../utils/impression';
 
 const EXTERNE = '__externe__';
 const idDe = (v) => (v && typeof v === 'object' ? v._id : v) || '';
 const titreSeance = (s) => `${s.titre || s.type} — ${formatDate(s.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`;
-const libelleChant = (c) => (c.numero ? `${c.numero}. ${c.titre}` : c.titre);
+/** Cantique du répertoire : le titre, puis son numéro en dernière position (« Que devient mon enfant ce soir 237 ») */
+const libelleChant = (c) => [c.titre, c.numero].filter(Boolean).join(' ');
 /** « Cantiques chantés » pour la chorale voix, « Cantiques joués » pour l'instrumentale */
 const motCantiques = (section) => (section === 'Instrumentale' ? 'Cantiques joués' : 'Cantiques chantés');
 
 const libelleMorceau = (m) => (m.chant ? libelleChant(m.chant) : m.titre);
-const dirigeantMorceau = (m) => m.dirigeant?.nom || m.dirigeantExterne || '';
+/** « Fr. Prénom Nom » d'après la fiche liée au compte, sinon le nom du compte */
+const nomDirigeant = (u) => (u?.choristeId?.nom ? nomComplet(u.choristeId) : u?.nom || '');
+const dirigeantMorceau = (m) => (m.dirigeant ? nomDirigeant(m.dirigeant) : m.dirigeantExterne || '');
 /** Tous ceux qui ont dirigé la séance */
 const dirigeantsCR = (cr) => {
-  const noms = [...(cr?.dirigeants || []).map((d) => d.nom), ...(cr?.dirigeantsExternes || [])];
+  const noms = [...(cr?.dirigeants || []).map(nomDirigeant), ...(cr?.dirigeantsExternes || [])].filter(Boolean);
   (cr?.morceaux || []).forEach((m) => { const n = dirigeantMorceau(m); if (n && !noms.includes(n)) noms.push(n); });
   return noms;
 };
-const lignesCR = (cr) => (cr?.morceaux || []).map((m) => (dirigeantMorceau(m) ? `${libelleMorceau(m)} — ${dirigeantMorceau(m)}` : libelleMorceau(m)));
+const lignesCR = (cr) => (cr?.morceaux || []).map((m) => `${libelleMorceau(m)} ${dirigeantMorceau(m)}`);
+/**
+ * Cantiques regroupés par dirigeant, dans l'ordre de passage : [[dirigeant, morceaux]].
+ * Chaque dirigeant a sa propre numérotation ; le nom n'est plus répété à côté de chaque cantique.
+ */
+const groupesCR = (cr) => {
+  const tous = dirigeantsCR(cr);
+  const seul = tous.length === 1 ? tous[0] : '';
+  const groupes = new Map();
+  (cr?.morceaux || []).forEach((m) => {
+    const qui = dirigeantMorceau(m) || seul;
+    if (!groupes.has(qui)) groupes.set(qui, []);
+    groupes.get(qui).push(m);
+  });
+  return [...groupes].sort(([a], [b]) => Number(!a) - Number(!b));
+};
+const enteteGroupe = (qui, nb) => (qui ? `Dirigé par ${qui}` : nb > 1 ? 'Dirigeant non précisé' : '');
 
 /** Même règle que le serveur : dirigeants, gestionnaire des partitions de cette chorale, ou membre désigné */
 function publieSeance(user, s) {
@@ -246,22 +265,31 @@ export default function CantiquesChantes() {
     catch (err) { toast.error(err.response?.data?.message || 'Action impossible'); }
   };
 
-  const texteSeance = (s) => texteListe({
-    titre: `${motCantiques(s.section)} — ${titreSeance(s)}`,
-    sousTitre: dirigeantsCR(s.compteRendu).length ? `Dirigé par ${dirigeantsCR(s.compteRendu).join(', ')}` : '',
-    groupes: [[null, lignesCR(s.compteRendu)]]
-  }) + (s.compteRendu.remarques ? `\n\n${s.compteRendu.remarques}` : '');
+  // Texte à partager : le titre, puis pour chaque dirigeant « Dirigé par Fr. … » et ses cantiques numérotés
+  const texteSeance = (s) => {
+    const groupes = groupesCR(s.compteRendu);
+    const parties = [`*${motCantiques(s.section)} — ${titreSeance(s)}*`, ...groupes.map(([qui, l]) => {
+      const entete = enteteGroupe(qui, groupes.length);
+      return `${entete ? `${entete}\n` : ''}${l.map((m, i) => `${i + 1}. ${libelleMorceau(m)}`).join('\n')}`;
+    })];
+    if (s.compteRendu.remarques) parties.push(s.compteRendu.remarques);
+    return parties.join('\n\n');
+  };
 
   const imprimerTout = () => imprimer({
     titre: mot,
     sousTitre: `${LIBELLE_CHORALE[chorale]} · ${visibles.length} séance${visibles.length > 1 ? 's' : ''}${type ? ` · ${type === 'Culte' ? 'cultes' : 'répétitions'}` : ''}`,
-    colonnes: [{ label: 'Cantique' }, { label: 'Dirigé par' }],
+    colonnes: [{ label: 'Cantique' }],
     numerotationParBloc: true,
-    blocs: visibles.map((s) => ({
-      titre: titreSeance(s),
-      detail: dirigeantsCR(s.compteRendu).length ? `Dirigé par ${dirigeantsCR(s.compteRendu).join(', ')}` : '',
-      lignes: (s.compteRendu.morceaux || []).map((m) => [libelleMorceau(m), dirigeantMorceau(m)])
-    }))
+    // Un bloc par dirigeant : ses cantiques, numérotés à partir de 1
+    blocs: visibles.flatMap((s) => {
+      const groupes = groupesCR(s.compteRendu);
+      return groupes.map(([qui, l], i) => ({
+        titre: i === 0 ? titreSeance(s) : enteteGroupe(qui, groupes.length),
+        detail: i === 0 ? enteteGroupe(qui, groupes.length) : '',
+        lignes: l.map((m) => [libelleMorceau(m)])
+      }));
+    })
   });
 
   const aPublier = data?.aPublier || [];
@@ -349,22 +377,30 @@ export default function CantiquesChantes() {
                       <p className="text-xs text-cream-400 capitalize">{formatDate(s.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
                     </div>
                   </div>
-                  <p className="mt-3 text-sm text-cream-200 flex items-center gap-2">
-                    <Mic2 size={14} className="text-coral-300 shrink-0" />
-                    {qui.length ? <span>Dirigé par <strong className="text-cream-50">{qui.join(', ')}</strong></span> : <span className="text-cream-400">Dirigeant non précisé</span>}
-                  </p>
-                  <ol className="mt-4 space-y-1.5 flex-1">
-                    {(cr.morceaux || []).map((m, i) => (
-                      <li key={i} className="flex gap-2 text-sm">
-                        <span className="text-cream-400 w-5 text-right tabular-nums">{i + 1}.</span>
-                        <span className="flex-1 min-w-0">
-                          {m.chant ? <Link to={`/chants/${m.chant._id}`} className="text-cream-100 hover:text-coral-300">{libelleChant(m.chant)}</Link>
-                            : <span className="text-cream-100">{m.titre} <span className="text-xs text-cream-400">(hors répertoire)</span></span>}
-                          {qui.length > 1 && dirigeantMorceau(m) && <span className="text-xs text-cream-400"> — {dirigeantMorceau(m)}</span>}
-                        </span>
-                      </li>
+                  <div className="flex-1">
+                    {!qui.length && <p className="mt-3 text-sm text-cream-400 flex items-center gap-2"><Mic2 size={14} className="text-coral-300 shrink-0" /> Dirigeant non précisé</p>}
+                    {groupesCR(cr).map(([nom, l], g, tous) => (
+                      <div key={nom || g} className="mt-3">
+                        {enteteGroupe(nom, tous.length) && (
+                          <p className="text-sm text-cream-200 flex items-center gap-2">
+                            <Mic2 size={14} className="text-coral-300 shrink-0" />
+                            {nom ? <span>Dirigé par <strong className="text-cream-50">{nom}</strong></span> : <span className="text-cream-400">Dirigeant non précisé</span>}
+                          </p>
+                        )}
+                        <ol className="mt-2 space-y-1.5">
+                          {l.map((m, i) => (
+                            <li key={i} className="flex gap-2 text-sm">
+                              <span className="text-cream-400 w-5 text-right tabular-nums">{i + 1}.</span>
+                              <span className="flex-1 min-w-0">
+                                {m.chant ? <Link to={`/chants/${m.chant._id}`} className="text-cream-100 hover:text-coral-300">{libelleChant(m.chant)}</Link>
+                                  : <span className="text-cream-100">{m.titre} <span className="text-xs text-cream-400">(hors répertoire)</span></span>}
+                              </span>
+                            </li>
+                          ))}
+                        </ol>
+                      </div>
                     ))}
-                  </ol>
+                  </div>
                   {cr.remarques && <p className="mt-3 text-sm text-cream-300 italic whitespace-pre-line">{cr.remarques}</p>}
                   <div className="mt-4 pt-3 border-t border-navy-800 flex items-center gap-2">
                     <p className="text-xs text-cream-400 flex-1">Publié par {cr.publiePar?.nom || '—'}</p>

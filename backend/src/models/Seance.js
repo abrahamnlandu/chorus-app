@@ -17,6 +17,7 @@ const seanceSchema = new mongoose.Schema({
   heure: String,                // « 15:30 – 17:30 » ou libellé (« Matin »)
   titre: String,
   instrumentalePreste: { type: Boolean, default: false }, // dimanche : la chorale instrumentale preste
+  apprenants: { type: Boolean, default: false }, // répétition : les apprenants sont appelés à y prendre part
   dirigeant: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },            // dirigeant principal
   // Autres dirigeants qui conduisent aussi la séance (chacun répond pour lui)
   codirigeants: [{

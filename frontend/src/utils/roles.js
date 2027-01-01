@@ -19,7 +19,7 @@ export const ROLES_ASSIGNABLES = ['choriste', 'partitions', 'dirigeant', 'respon
 export const ROLE_DESCRIPTIONS = {
   admin: 'Gère la plateforme : comptes et rôles. Tous les droits.',
   responsable: 'Organise le planning des deux chorales, affecte les dirigeants et confie les listes de présence. Peut confier le planning instrumental à un dirigeant.',
-  dirigeant: 'Dirige les séances qui lui sont confiées, publie les cantiques chantés ou joués, gère le répertoire, donne et corrige les devoirs, ouvre les collectes.',
+  dirigeant: 'Dirige les séances qui lui sont confiées, publie les cantiques chantés ou joués, gère le répertoire, donne et corrige les devoirs.',
   partitions: 'Prépare et classe les partitions de sa chorale (voix ou instrumentale), publie les cantiques chantés ou joués. Rend ses devoirs comme choriste.',
   choriste: 'Consulte le planning et le répertoire, rend ses devoirs.'
 };
