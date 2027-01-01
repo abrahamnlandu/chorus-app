@@ -13,12 +13,14 @@ const choristeSchema = new mongoose.Schema({
     default: ['Voix'],
     validate: { validator: (v) => Array.isArray(v) && v.length > 0, message: 'Choisissez au moins une chorale' }
   },
+  // Apprenants : chorale(s) pour lesquelles le membre est encore en apprentissage avant de la rejoindre
+  apprentissage: { type: [{ type: String, enum: SECTIONS }], default: [] },
   section: { type: String, enum: SECTIONS, select: false }, // ancien champ (une seule chorale), migré vers « sections »
-  // Pupitre : obligatoire pour la chorale voix
+  // Pupitre : obligatoire pour la chorale voix (facultatif pour un apprenant de la voix)
   pupitre: {
     type: String,
     enum: ['Soprano', 'Alto', 'Tenor', 'Basse'],
-    required: [function () { return (this.sections || []).includes('Voix'); }, 'Le pupitre est obligatoire pour la chorale voix']
+    required: [function () { return (this.sections || []).includes('Voix') && !(this.apprentissage || []).includes('Voix'); }, 'Le pupitre est obligatoire pour la chorale voix']
   },
   instrument: String, // ex. Piano, Violon, Flûte…
   etatCivil: { type: String, enum: ['Célibataire', 'Marié(e)', 'Veuf/Veuve', 'Autre'], default: 'Célibataire' },
@@ -41,6 +43,11 @@ const choristeSchema = new mongoose.Schema({
 export const normaliserSections = (data) => {
   if (FONCTIONS_DIRIGEANTS.includes(data.fonction)) data.sections = [...SECTIONS];
   if (Array.isArray(data.sections)) data.sections = SECTIONS.filter((s) => data.sections.includes(s));
+  // L'apprentissage ne porte que sur les chorales du membre ; un dirigeant n'est pas apprenant
+  if (Array.isArray(data.apprentissage)) {
+    data.apprentissage = FONCTIONS_DIRIGEANTS.includes(data.fonction) ? []
+      : SECTIONS.filter((s) => data.apprentissage.includes(s) && (!data.sections || data.sections.includes(s)));
+  }
   return data;
 };
 

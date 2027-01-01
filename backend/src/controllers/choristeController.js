@@ -19,7 +19,7 @@ export const getOne = async (req, res) => {
   res.json(c);
 };
 
-const CHAMPS = ['nom', 'prenom', 'genre', 'sections', 'pupitre', 'instrument', 'etatCivil', 'fonction',
+const CHAMPS = ['nom', 'prenom', 'genre', 'sections', 'apprentissage', 'pupitre', 'instrument', 'etatCivil', 'fonction',
   'telephone', 'email', 'dateNaissance', 'adresse', 'actif', 'dateAdhesion', 'notes', 'photo'];
 
 const nettoyer = (body) => {
@@ -78,5 +78,5 @@ export const appel = async (req, res) => {
   // Les dirigeants ne sont pas pointés : seuls ceux qui ont conduit la séance sont notés
   const filter = { actif: true, fonction: { $nin: FONCTIONS_DIRIGEANTS } };
   if (['Voix', 'Instrumentale'].includes(req.query.section)) filter.sections = req.query.section;
-  res.json(await Choriste.find(filter).select('nom prenom genre pupitre sections instrument fonction actif').sort({ nom: 1 }));
+  res.json(await Choriste.find(filter).select('nom prenom genre pupitre sections apprentissage instrument fonction actif').sort({ nom: 1 }));
 };

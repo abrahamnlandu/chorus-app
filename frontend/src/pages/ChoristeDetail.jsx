@@ -7,7 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import { peut } from '../utils/roles';
 import ChoristeForm from '../components/ChoristeForm';
 import Loader from '../components/Loader';
-import { pupitreTag, initiale, age, trancheAge, formatDate, libelleSections, genreCourt } from '../theme';
+import { pupitreTag, initiale, age, trancheAge, formatDate, libelleSections, genreCourt, apprentissageDe, libelleApprenant } from '../theme';
 
 export default function ChoristeDetail() {
   const { id } = useParams();
@@ -60,6 +60,7 @@ export default function ChoristeDetail() {
             <h1 className="page-title">{c.prenom} {c.nom}</h1>
             <div className="flex flex-wrap gap-2 mt-3">
               {c.pupitre && <span className={pupitreTag[c.pupitre]}>{c.pupitre}</span>}
+              {apprentissageDe(c).map((s) => <span key={s} className="tag-gold">{libelleApprenant(s)}</span>)}
               {c.actif ? <span className="tag-sage">Actif</span> : <span className="tag-muted">Inactif</span>}
               {c.dateAdhesion && <span className="tag-muted">Membre depuis {new Date(c.dateAdhesion).getFullYear()}</span>}
             </div>

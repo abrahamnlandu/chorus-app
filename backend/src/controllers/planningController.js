@@ -50,8 +50,9 @@ const populate = (q) => q
   .populate('publieur', 'nom role')
   .populate('chants', 'titre numero partitions')
   .populate('compteRendu.morceaux.chant', 'titre numero')
-  .populate('compteRendu.morceaux.dirigeant', 'nom role')
-  .populate('compteRendu.dirigeants', 'nom role')
+  // La fiche liée au compte donne « Fr. Prénom Nom » dans les listes publiées
+  .populate({ path: 'compteRendu.morceaux.dirigeant', select: 'nom role choristeId', populate: { path: 'choristeId', select: 'nom prenom genre' } })
+  .populate({ path: 'compteRendu.dirigeants', select: 'nom role choristeId', populate: { path: 'choristeId', select: 'nom prenom genre' } })
   .populate('compteRendu.publiePar', 'nom role');
 
 // "YYYY-MM-DD" → Date à minuit UTC (même convention que le reste de l'application)
@@ -224,7 +225,7 @@ export const create = async (req, res) => {
   }
 };
 
-const CHAMPS_ORGANISATION = ['titre', 'heure', 'instrumentalePreste', 'notes', 'chants'];
+const CHAMPS_ORGANISATION = ['titre', 'heure', 'instrumentalePreste', 'apprenants', 'notes', 'chants'];
 const CHAMPS_DIRIGEANT = ['chants', 'notes']; // le dirigeant affecté prépare sa séance
 
 export const update = async (req, res) => {
@@ -420,10 +421,31 @@ export const charge = async (req, res) => {
 /* Après la séance : cantiques chantés ou joués, et qui les a dirigés  */
 /* ------------------------------------------------------------------ */
 
-const libelleMorceau = (m) => {
-  const t = m.chant ? (m.chant.numero ? `${m.chant.numero}. ${m.chant.titre}` : m.chant.titre) : m.titre;
-  const qui = m.dirigeant?.nom || m.dirigeantExterne;
-  return qui ? `${t} (${qui})` : t;
+const GENRE_COURT = { 'Frère': 'Fr.', 'Sœur': 'Sr.' };
+/** « Fr. Prénom Nom » d'après la fiche liée au compte, sinon le nom du compte */
+const nomDirigeant = (u) => {
+  const c = u?.choristeId;
+  if (c && typeof c === 'object' && c.nom) return [GENRE_COURT[c.genre], c.prenom, c.nom].filter(Boolean).join(' ');
+  return u?.nom || '';
+};
+/** Cantique du répertoire : le titre, puis son numéro en dernière position */
+const titreMorceau = (m) => (m.chant ? [m.chant.titre, m.chant.numero].filter(Boolean).join(' ') : m.titre);
+/** Cantiques regroupés par dirigeant, chacun avec sa propre numérotation */
+const texteCantiques = (cr) => {
+  const tous = [...(cr.dirigeants || []).map(nomDirigeant), ...(cr.dirigeantsExternes || [])].filter(Boolean);
+  const seul = tous.length === 1 ? tous[0] : '';
+  const groupes = new Map();
+  (cr.morceaux || []).forEach((m) => {
+    const qui = (m.dirigeant ? nomDirigeant(m.dirigeant) : m.dirigeantExterne) || seul;
+    if (!groupes.has(qui)) groupes.set(qui, []);
+    groupes.get(qui).push(titreMorceau(m));
+  });
+  const liste = [...groupes].sort(([a], [b]) => Number(!a) - Number(!b));
+  return liste.map(([qui, l]) => {
+    const lignes = l.map((t, i) => `${i + 1}. ${t}`).join('\n');
+    if (!qui) return liste.length > 1 ? `Dirigeant non précisé\n${lignes}` : lignes;
+    return `Dirigé par ${qui}\n${lignes}`;
+  }).join('\n\n');
 };
 export const motCantiques = (section) => (section === 'Instrumentale' ? 'Cantiques joués' : 'Cantiques chantés');
 const CANAL_DE_SECTION = { Voix: 'voix', Instrumentale: 'instrumentale', 'Toute la chorale': 'general' };
@@ -505,8 +527,7 @@ export const publierCompteRendu = async (req, res) => {
     // Annonce dans la discussion de la chorale concernée, à la première publication
     if (premiere) {
       const cr = complet.compteRendu;
-      const qui = [...cr.dirigeants.map((d) => d.nom), ...cr.dirigeantsExternes].join(', ');
-      const texte = `🎵 ${motCantiques(s.section)} — ${formatSeance(complet)}${qui ? ` (dirigée par ${qui})` : ''} :\n${cr.morceaux.map((m) => `• ${libelleMorceau(m)}`).join('\n')}`;
+      const texte = `🎵 ${motCantiques(s.section)} — ${formatSeance(complet)}\n\n${texteCantiques(cr)}`;
       await Message.create({ canal: CANAL_DE_SECTION[s.section] || 'general', auteur: req.user.id, texte, seance: s._id, systeme: true }).catch(() => {});
     }
     res.json(complet);

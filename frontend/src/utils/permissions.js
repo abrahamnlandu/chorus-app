@@ -48,10 +48,6 @@ const DELEGUE_PRESENCES = ['@presences', '@presences-instru'];
 export const PERMISSIONS = {
   // Plateforme
   'utilisateurs.gerer': [],                          // comptes, rôles, mots de passe
-  // Collectes d'entraide (à la demande des dirigeants, pour un choriste dans le besoin)
-  'collectes.voir': ['responsable', 'dirigeant', 'partitions', 'choriste'],
-  'collectes.ouvrir': DIRIGEANTS,
-  'collectes.gerer': ['responsable'],                // enregistrer les dons, clôturer
   'notifications.envoyer': ['responsable'],
 
   // Direction de la chorale

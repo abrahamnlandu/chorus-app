@@ -5,7 +5,7 @@ import Modal from './Modal';
 import { choristeService } from '../services/choristeService';
 import { planningService } from '../services/planningService';
 import { imprimerFeuillePresence } from '../utils/impression';
-import { isoJour, FONCTIONS_DIRIGEANTS } from '../theme';
+import { isoJour, FONCTIONS_DIRIGEANTS, apprenantSeulement, estRepetition } from '../theme';
 
 const NOMS_JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 // Répétition le mardi et le samedi, culte le mercredi, le jeudi et le dimanche
@@ -16,6 +16,7 @@ export default function FeuilleVierge({ onClose }) {
   const [date, setDate] = useState(isoJour());
   const [type, setType] = useState(typeDuJour(isoJour()));
   const [section, setSection] = useState('Voix');
+  const [avecApprenants, setAvecApprenants] = useState(false);
   const [chargement, setChargement] = useState(false);
 
   const lancer = async (e) => {
@@ -26,15 +27,17 @@ export default function FeuilleVierge({ onClose }) {
         choristeService.appel(),
         planningService.getAll({ debut: date, fin: date })
       ]);
-      // La séance prévue au planning donne l'intitulé et le dirigeant
+      // La séance prévue au planning donne l'intitulé, le dirigeant et si les apprenants sont appelés
       const s = seances.find((x) => x.type === type && x.section === section && x.statut !== 'Annulée')
         || seances.find((x) => x.type === type && x.statut !== 'Annulée');
+      const apprenants = !estRepetition(type) || avecApprenants || !!s?.apprenants;
       imprimerFeuillePresence({
         date, type, section,
         titre: s?.titre || `${type} du ${NOMS_JOURS[new Date(`${date}T12:00:00`).getDay()]}`,
         dirigeant: s ? [s.dirigeant, ...(s.codirigeants || []).map((c) => c.user)].filter(Boolean).map((d) => d.nom).join(', ') : '',
-        // Les dirigeants ne sont pas pointés
-        choristes: choristes.filter((c) => c.actif !== false && !FONCTIONS_DIRIGEANTS.includes(c.fonction))
+        // Les dirigeants ne sont pas pointés ; les apprenants seulement s'ils sont appelés à la répétition
+        choristes: choristes.filter((c) => c.actif !== false && !FONCTIONS_DIRIGEANTS.includes(c.fonction)
+          && (apprenants || !apprenantSeulement(c, section)))
       });
       onClose();
     } catch {
@@ -71,6 +74,12 @@ export default function FeuilleVierge({ onClose }) {
             <option value="Toute la chorale">Les deux chorales</option>
           </select>
         </div>
+        {estRepetition(type) && (
+          <label className="flex items-center gap-3 surface p-3 cursor-pointer">
+            <input type="checkbox" checked={avecApprenants} onChange={(e) => setAvecApprenants(e.target.checked)} />
+            <span className="text-sm text-cream-100">Les apprenants sont appelés à cette répétition <span className="text-cream-400">(déjà pris en compte si le planning l'indique)</span></span>
+          </label>
+        )}
         <button type="submit" disabled={chargement} className="btn-primary w-full justify-center">
           <Printer size={16} /> {chargement ? 'Préparation…' : 'Imprimer / PDF'}
         </button>

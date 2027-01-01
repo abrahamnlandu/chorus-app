@@ -8,11 +8,11 @@ import { supprimerFichier } from '../config/upload.js';
 const populateDevoir = (q) => q
   .populate('chant', 'titre numero partitions')
   .populate('audioReference', 'titre url')
-  .populate('choristes', 'nom prenom genre pupitre sections instrument')
+  .populate('choristes', 'nom prenom genre pupitre sections apprentissage instrument')
   .populate('creePar', 'nom');
 
 const populateSoumission = (q) => q
-  .populate('choriste', 'nom prenom genre pupitre sections instrument')
+  .populate('choriste', 'nom prenom genre pupitre sections apprentissage instrument')
   .populate('destinataire.user', 'nom')
   .populate('correction.corrigePar', 'nom');
 

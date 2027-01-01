@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Mic2, Guitar, Check } from 'lucide-react';
+import { Mic2, Guitar, Check, GraduationCap } from 'lucide-react';
 import { choristeService } from '../services/choristeService';
 import toast from 'react-hot-toast';
 import Modal from './Modal';
-import { PUPITRES, ETATS_CIVILS, FONCTIONS, INSTRUMENTS, FONCTIONS_DIRIGEANTS, sectionsDe, age, trancheAge } from '../theme';
+import { PUPITRES, ETATS_CIVILS, FONCTIONS, INSTRUMENTS, FONCTIONS_DIRIGEANTS, sectionsDe, apprentissageDe, age, trancheAge } from '../theme';
 
 export default function ChoristeForm({ choriste, onClose, onSaved }) {
   const [form, setForm] = useState({
@@ -12,6 +12,7 @@ export default function ChoristeForm({ choriste, onClose, onSaved }) {
     prenom: choriste?.prenom || '',
     sections: choriste ? sectionsDe(choriste) : ['Voix'],
     pupitre: choriste?.pupitre || (choriste && !sectionsDe(choriste).includes('Voix') ? '' : 'Soprano'),
+    apprentissage: choriste ? apprentissageDe(choriste) : [],
     instrument: choriste?.instrument || '',
     etatCivil: choriste?.etatCivil || 'Célibataire',
     fonction: choriste?.fonction || 'Choriste',
@@ -27,6 +28,11 @@ export default function ChoristeForm({ choriste, onClose, onSaved }) {
   const dirigeant = FONCTIONS_DIRIGEANTS.includes(form.fonction);
   const voix = form.sections.includes('Voix');
   const instrumentale = form.sections.includes('Instrumentale');
+  const apprenantVoix = voix && form.apprentissage.includes('Voix');
+  const basculerApprenant = (v) => {
+    const a = form.apprentissage.includes(v) ? form.apprentissage.filter((x) => x !== v) : [...form.apprentissage, v];
+    setForm({ ...form, apprentissage: a, pupitre: v === 'Voix' && !a.includes('Voix') ? (form.pupitre || 'Soprano') : form.pupitre });
+  };
 
   const basculerSection = (v) => {
     if (dirigeant) return;
@@ -36,6 +42,7 @@ export default function ChoristeForm({ choriste, onClose, onSaved }) {
     setForm({
       ...form,
       sections,
+      apprentissage: form.apprentissage.filter((x) => sections.includes(x)),
       pupitre: sections.includes('Voix') ? (form.pupitre || 'Soprano') : '',
       fonction: !sections.includes('Voix') && form.fonction === 'Choriste' ? 'Instrumentiste' : form.fonction
     });
@@ -48,6 +55,7 @@ export default function ChoristeForm({ choriste, onClose, onSaved }) {
       ...form,
       fonction,
       sections: estDirigeant ? ['Voix', 'Instrumentale'] : form.sections,
+      apprentissage: estDirigeant ? [] : form.apprentissage,
       pupitre: estDirigeant ? (form.pupitre || 'Soprano') : form.pupitre
     });
   };
@@ -96,6 +104,17 @@ export default function ChoristeForm({ choriste, onClose, onSaved }) {
               ? 'Les dirigeants appartiennent d\'office aux deux chorales.'
               : 'Cochez les deux si ce membre chante et joue aussi dans la chorale instrumentale.'}
           </p>
+          {!dirigeant && (
+            <div className="mt-3 rounded-lg border border-navy-700 p-3 space-y-2">
+              <p className="text-sm font-semibold text-cream-100 flex items-center gap-2"><GraduationCap size={16} className="text-gold-300" /> Apprenant</p>
+              {form.sections.map((v) => (
+                <label key={v} className="flex items-start gap-2 text-sm text-cream-300 cursor-pointer">
+                  <input type="checkbox" className="mt-0.5 accent-coral-500" checked={form.apprentissage.includes(v)} onChange={() => basculerApprenant(v)} />
+                  <span>Encadré dans l'apprentissage avant de rejoindre la <span className="text-cream-100">{v === 'Voix' ? 'chorale voix' : 'chorale instrumentale'}</span></span>
+                </label>
+              ))}
+            </div>
+          )}
         </div>
 
         <fieldset className="space-y-4">
@@ -136,9 +155,10 @@ export default function ChoristeForm({ choriste, onClose, onSaved }) {
           <legend className="eyebrow mb-3">Dans la chorale</legend>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="label">Pupitre {voix ? '*' : ''}</label>
-              <select className="input" value={form.pupitre} onChange={set('pupitre')} required={voix} disabled={!voix}>
+              <label className="label">Pupitre {voix && !apprenantVoix ? '*' : ''}</label>
+              <select className="input" value={form.pupitre} onChange={set('pupitre')} required={voix && !apprenantVoix} disabled={!voix}>
                 {!voix && <option value="">— Chorale voix seulement —</option>}
+                {apprenantVoix && <option value="">— Pas encore attribué —</option>}
                 {PUPITRES.map((p) => <option key={p}>{p}</option>)}
               </select>
             </div>

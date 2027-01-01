@@ -18,7 +18,6 @@ const Evenements = lazy(() => import('./pages/Evenements'));
 const EvenementForm = lazy(() => import('./pages/EvenementForm'));
 const Statistiques = lazy(() => import('./pages/Statistiques'));
 const Notifications = lazy(() => import('./pages/Notifications'));
-const Collectes = lazy(() => import('./pages/Collectes'));
 const AudioPage = lazy(() => import('./pages/AudioPage'));
 const Planning = lazy(() => import('./pages/Planning'));
 const Devoirs = lazy(() => import('./pages/Devoirs'));
@@ -93,7 +92,6 @@ export default function App() {
         <Route path="messages/:userId" element={<Messagerie />} />
         <Route path="cantiques-chantes" element={<CantiquesChantes />} />
 
-        <Route path="collectes" element={<Acces si="collectes.voir"><Collectes /></Acces>} />
         <Route path="notifications" element={<Acces si="notifications.envoyer"><Notifications /></Acces>} />
         <Route path="statistiques" element={<Acces si="statistiques.voir"><Statistiques /></Acces>} />
         <Route path="utilisateurs" element={<Acces si="utilisateurs.gerer"><Utilisateurs /></Acces>} />
