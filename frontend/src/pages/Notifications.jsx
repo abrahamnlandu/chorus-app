@@ -4,6 +4,7 @@ import { notificationService } from '../services/notificationService';
 import { choristeService } from '../services/choristeService';
 import { typeTag, nomComplet } from '../theme';
 import toast from 'react-hot-toast';
+import { Calque } from '../components/Modal';
 
 export default function Notifications() {
   const [notifs, setNotifs] = useState([]);
@@ -119,6 +120,7 @@ export default function Notifications() {
       )}
 
       {showForm && (
+        <Calque>
         <div className="modal-backdrop">
           <div className="modal max-w-2xl">
             <div className="modal-header">
@@ -176,6 +178,7 @@ export default function Notifications() {
             </form>
           </div>
         </div>
+        </Calque>
       )}
     </div>
   );

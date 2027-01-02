@@ -6,6 +6,7 @@ import { typeTag } from '../theme';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import { peut } from '../utils/roles';
+import { Calque } from '../components/Modal';
 
 export default function AudioPage() {
   const { user } = useAuth();
@@ -121,6 +122,7 @@ export default function AudioPage() {
       )}
 
       {showForm && (
+        <Calque>
         <div className="modal-backdrop">
           <div className="modal max-w-md">
             <div className="modal-header">
@@ -183,6 +185,7 @@ export default function AudioPage() {
             </form>
           </div>
         </div>
+        </Calque>
       )}
     </div>
   );

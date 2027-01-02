@@ -4,6 +4,7 @@ import { Search, CornerDownLeft, Plus } from 'lucide-react';
 import { navigationPour } from '../navigation';
 import { useAuth } from '../context/AuthContext';
 import { peut } from '../utils/roles';
+import { Calque } from './Modal';
 
 const normaliser = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
@@ -53,6 +54,7 @@ export default function CommandPalette({ open, onClose }) {
   let groupeCourant = null;
 
   return (
+    <Calque>
     <div className="fixed inset-0 z-[60] flex items-start justify-center pt-[12vh] px-4 bg-navy-950/75 backdrop-blur-sm animate-fade" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="w-full max-w-xl rounded-2xl bg-navy-850 border border-navy-700 shadow-2xl overflow-hidden animate-pop" role="dialog" aria-label="Recherche rapide">
         <div className="flex items-center gap-3 px-5 border-b border-navy-700/70">
@@ -94,5 +96,6 @@ export default function CommandPalette({ open, onClose }) {
         </div>
       </div>
     </div>
+    </Calque>
   );
 }
