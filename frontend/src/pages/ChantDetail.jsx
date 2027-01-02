@@ -10,6 +10,7 @@ import { recueilService } from '../services/recueilService';
 import PartitionForm, { PartitionLigne } from '../components/PartitionForm';
 import Loader from '../components/Loader';
 import { typeTag, formatDate } from '../theme';
+import { Calque } from '../components/Modal';
 
 export default function ChantDetail() {
   const { id } = useParams();
@@ -171,6 +172,7 @@ export default function ChantDetail() {
       )}
 
       {apercu && (
+        <Calque>
         <div className="fixed inset-0 z-50 flex flex-col bg-navy-950/95 backdrop-blur-sm animate-fade">
           <div className="h-14 px-4 flex items-center gap-3 border-b border-navy-700">
             <FileText size={18} className="text-coral-400" />
@@ -180,6 +182,7 @@ export default function ChantDetail() {
           </div>
           <iframe title={apercu.titre} src={apercu.url} className="flex-1 w-full bg-white" />
         </div>
+        </Calque>
       )}
     </div>
   );

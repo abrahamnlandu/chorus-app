@@ -158,7 +158,7 @@
 
   /* ---------- Modales ---------- */
   .modal-backdrop { @apply fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy-950/80 backdrop-blur-sm; }
-  .modal          { @apply w-full max-h-[90vh] overflow-y-auto rounded-2xl bg-navy-850 border border-navy-700 shadow-2xl; }
+  .modal          { @apply w-full overflow-y-auto rounded-2xl bg-navy-850 border border-navy-700 shadow-2xl; max-height: 90vh; max-height: 90dvh; }
   .modal-header   { @apply sticky top-0 z-10 px-6 py-4 flex items-center justify-between bg-navy-850/95 backdrop-blur border-b border-navy-700/70; }
   .modal-title    { @apply font-display text-xl font-semibold text-cream-50; }
 
